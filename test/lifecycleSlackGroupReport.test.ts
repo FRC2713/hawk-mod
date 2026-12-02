@@ -33,6 +33,7 @@ function student(personId: string, first: string, last: string): SheetPerson {
     roles: ["Student"],
     mentor: null,
     student: {
+      graduationYear: null,
       row: 2,
       schoolEmail: `${personId.toLowerCase()}@school.example`,
       slackUserId: null,

@@ -57,6 +57,11 @@ export type StudentDetails = {
   slackUserId: string | null;
   lead: boolean;
   slackConsentExpiry: IsoDate | null;
+  /**
+   * The June they graduate, for the grade groups only (`grades.ts`). Null
+   * when blank or not a year.
+   */
+  graduationYear: number | null;
 };
 
 export type SheetPerson = {
@@ -221,6 +226,21 @@ function slackId(
   if (raw === "") return null;
   if (SLACK_ID.test(raw)) return raw;
   problems.add(tab, row._row, personId, "Slack User ID is not a Slack user ID");
+  return null;
+}
+
+/** A four-digit year. Whether it is a plausible one depends on the day. */
+function year(
+  raw: string,
+  column: string,
+  tab: SheetTab,
+  row: RowRef,
+  personId: string,
+  problems: Problems
+): number | null {
+  if (raw === "") return null;
+  if (/^\d{4}$/.test(raw)) return Number(raw);
+  problems.add(tab, row._row, personId, `${column} is not a four-digit year`);
   return null;
 }
 
@@ -448,6 +468,14 @@ export function parseSheet(data: SheetData): ParsedSheet {
         id,
         problems
       ),
+      graduationYear: year(
+        r["Graduation Year"],
+        "Graduation Year",
+        tab,
+        r,
+        id,
+        problems
+      ),
     };
   }
 
@@ -656,6 +684,25 @@ export function parseSheet(data: SheetData): ParsedSheet {
         0,
         p.personId,
         "Student with no School Email"
+      );
+    }
+    // Places them in no grade group (#90). Only an Active student's matters:
+    // grade groups hold nobody else. A malformed cell is reported above.
+    if (
+      p.status === "active" &&
+      isStudent &&
+      p.student &&
+      p.student.graduationYear === null &&
+      !problems.list.some(
+        (x) =>
+          x.personId === p.personId && x.message.startsWith("Graduation Year ")
+      )
+    ) {
+      problems.add(
+        "Student_Details",
+        p.student.row,
+        p.personId,
+        "Active Student with no Graduation Year"
       );
     }
     // A student is never a mentor. Both at once is the one combination the

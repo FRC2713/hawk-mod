@@ -1,6 +1,10 @@
+import { UNPLACED_REASON, type UnplacedStudent } from "./grades.js";
 import { REASON } from "./groupReport.js";
 import { labelOf, shortNameOf, type PersonLabels } from "./labels.js";
 import {
+  isGradeCopy,
+  moveNote,
+  removeWhy,
   SLACK_GROUP_IDS,
   type SlackCopy,
   type SlackCopyDecision,
@@ -30,6 +34,8 @@ export type ReadCopy = {
    * planned so the dry run shows real numbers, never applied.
    */
   byHandle: boolean;
+  /** A grade group disabled in Slack, read as empty until someone joins. */
+  disabled?: boolean;
 };
 
 /** A user group in the workspace, for the list that helps fill in IDs. */
@@ -51,15 +57,18 @@ export function formatSlackCopies(args: {
   labels: PersonLabels;
   /** Slack user ID → name, for accounts the sheet does not know. */
   accounts: ReadonlyMap<string, string>;
+  /** Active students the sheet places in no grade group (`grades.ts`). */
+  unplaced?: readonly UnplacedStudent[];
   dryRun: boolean;
 }): string {
   const { plans, read, dryRun } = args;
   const decision = new Map(args.decisions.map((d) => [d.copy, d]));
 
   const who = (m: SlackMember) =>
-    m.personId
+    (m.personId
       ? labelOf(args.labels, m.personId)
-      : `${shortNameOf(args.accounts.get(m.slackUserId)) ?? "an account"} (${m.slackUserId})`;
+      : `${shortNameOf(args.accounts.get(m.slackUserId)) ?? "an account"} (${m.slackUserId})`) +
+    moveNote(m);
 
   const counted = plans.filter((p) => read[p.copy]);
   const total = (f: (p: SlackCopyPlan) => unknown[]) =>
@@ -68,7 +77,7 @@ export function formatSlackCopies(args: {
     `Slack user groups from the lifecycle sheet${dryRun ? " (dry run: nothing changed)" : ""}`,
     "",
     `${dryRun ? "Would add" : "Adding"}: ${total((p) => p.add)} · ` +
-      `${dryRun ? "would remove" : "removing"} (lead/RA flag off): ` +
+      `${dryRun ? "would remove" : "removing"} (lead/RA flag off, or a grade move): ` +
       `${total((p) => p.remove)} · held (Apply never removes them): ` +
       `${total((p) => p.held)}`,
   ];
@@ -93,7 +102,11 @@ export function formatSlackCopies(args: {
       continue;
     }
 
-    lines.push(`  @${r.handle} (${r.id}, ${r.count} now) ← ${copy}`);
+    lines.push(
+      r.disabled
+        ? `  @${r.handle} (${r.id}, disabled until someone joins) ← ${copy}`
+        : `  @${r.handle} (${r.id}, ${r.count} now) ← ${copy}`
+    );
     lines.push(
       r.channels.length
         ? `    Default channels: ${r.channels.join(", ")}`
@@ -121,11 +134,16 @@ export function formatSlackCopies(args: {
     };
     list(dryRun ? "Would add" : "Adding", plan.add);
     list(
-      dryRun
-        ? "Would remove (lead/RA flag off)"
-        : "Removing (lead/RA flag off)",
+      `${dryRun ? "Would remove" : "Removing"} (${removeWhy(copy)})`,
       plan.remove
     );
+    if (plan.disable) {
+      lines.push(
+        `    ${dryRun ? "Would disable" : "Disabling"} it: everyone in it ` +
+          "moved to another grade and nobody new is joining yet. Slack cannot " +
+          "empty a group; the first Apply with someone to add turns it back on."
+      );
+    }
     if (plan.held.length) {
       lines.push(`    Held, Apply never removes them: ${plan.held.length}`);
       for (const h of plan.held) {
@@ -139,6 +157,22 @@ export function formatSlackCopies(args: {
       !plan.held.length
     ) {
       lines.push("    Matches the sheet.");
+    }
+  }
+
+  // Shown whenever there are grade groups: nobody unplaced is silent.
+  const unplaced = args.unplaced ?? [];
+  if (unplaced.length && plans.some((p) => isGradeCopy(p.copy))) {
+    lines.push(
+      "",
+      `Active students in no grade group: ${unplaced.length}. They join none, ` +
+        "and stay in any they are already in, until Graduation Year is fixed " +
+        "on the sheet:"
+    );
+    for (const u of unplaced) {
+      lines.push(
+        `  ${labelOf(args.labels, u.personId)}: ${UNPLACED_REASON[u.why]}`
+      );
     }
   }
 

@@ -51,6 +51,7 @@ function student(
     roles: ["Student"],
     mentor: null,
     student: {
+      graduationYear: null,
       row: 2,
       schoolEmail: `${name.split(" ")[0]!.toLowerCase()}@school.example`,
       slackUserId: null,
