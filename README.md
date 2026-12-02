@@ -88,9 +88,9 @@ means seen but not finished with.
 is "anything that starts in a DM moves to a channel or gets a second adult
 added", so when a conversation containing the same pair plus a second screened
 adult is used, the original finding is acknowledged and a note is posted in the
-alert's thread. It does not matter whether that group is new or one the team
-already had — Slack cannot add anyone to an existing 1:1, so either is a
-legitimate way to comply. What matters is that it was **spoken in after** the
+alert's thread. It does not matter whether that group is one Slack made when
+someone used **Add people** on the 1:1, a new one, or one the team already had
+— each is a legitimate way to comply. What matters is that it was **spoken in after** the
 1:1 message: an old thread nobody has touched cannot clear a fresh violation.
 Carry on DMing the student privately afterwards and the group stops excusing it,
 because each new 1:1 message raises the finding again.

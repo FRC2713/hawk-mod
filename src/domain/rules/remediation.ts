@@ -1,9 +1,11 @@
 /**
  * §4.1 gives the way out of a 1:1: "Anything that starts in a DM moves to a
- * channel or gets a second adult added." Slack cannot add anyone to an
- * existing 1:1 — it makes a new group DM and leaves the original alone — so
- * remediation looks like a *new* conversation containing the same two people
- * plus a second screened adult.
+ * channel or gets a second adult added." Adding someone to a 1:1 in Slack
+ * (Add people, with or without the history) puts the conversation in a group
+ * DM with a different id — the 1:1 itself never gains a member — so
+ * remediation looks like a group conversation containing the same two people
+ * plus a second screened adult. Whether Add people's moved history needs
+ * anything more here is FRC2713/hawk-mod#88.
  */
 
 export type OneOnOneFinding = {

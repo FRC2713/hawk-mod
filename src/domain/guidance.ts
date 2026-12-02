@@ -31,13 +31,18 @@ function mentions(ids: string[]): string {
 }
 
 /**
- * Slack cannot add anyone to an existing 1:1 — it starts a new conversation
- * instead — so the fix looks like abandoning the thread. Saying so up front
- * stops it reading as a workaround someone has invented.
+ * How to bring a second adult in without losing the thread: Slack's Add people
+ * can carry the history along. Slack moves it into a new group message rather
+ * than changing the existing one, so the note says that is expected — a
+ * conversation that seems to jump somewhere else otherwise looks like
+ * something went wrong.
  */
-const NEW_GROUP_NOTE =
-  "Slack cannot add someone to an existing direct message, so you will need " +
-  "to start a *new* group message. That is expected, not a workaround.";
+const ADD_PEOPLE_STEPS =
+  "tap or click the names at the top of the conversation, choose " +
+  "*Add people*, and include the conversation history";
+
+const MOVES_NOTE =
+  "(Slack moves the conversation into a new group message; that's expected.)";
 
 export function guidanceFor(verdict: DmVerdict): string | null {
   const body = (() => {
@@ -47,9 +52,10 @@ export function guidanceFor(verdict: DmVerdict): string | null {
           "Team policy asks that adults do not message students one to one. " +
             "It protects you as much as them, and it is the rule in the " +
             "conduct agreement with no exceptions.",
-          `*To put it right:* start a group message with ` +
-            `${mentions(verdict.studentIds)} and a second screened adult, or ` +
-            `move the conversation to a channel. ${NEW_GROUP_NOTE}`,
+          `*To put it right:* add a second screened adult to your ` +
+            `conversation with ${mentions(verdict.studentIds)} — ` +
+            `${ADD_PEOPLE_STEPS} — or move the conversation to a channel. ` +
+            MOVES_NOTE,
         ];
 
       case "group_without_second_adult":
@@ -58,8 +64,9 @@ export function guidanceFor(verdict: DmVerdict): string | null {
             `${verdict.screenedAdultIds.length} screened adult. Team policy ` +
             `asks for two, so that no adult is ever alone in a conversation ` +
             `with a student.`,
-          `*To put it right:* add another screened adult, or move the ` +
-            `conversation to a channel. ${NEW_GROUP_NOTE}`,
+          `*To put it right:* add another screened adult — ` +
+            `${ADD_PEOPLE_STEPS} — or move the conversation to a channel. ` +
+            MOVES_NOTE,
         ];
 
       case "unknown_participant_with_student":
@@ -67,9 +74,9 @@ export function guidanceFor(verdict: DmVerdict): string | null {
           `This conversation includes a student and ` +
             `${verdict.unknownIds.length} account(s) that are not on the team ` +
             `roster, so ${APP_NAME} cannot tell whether they are a screened adult.`,
-          "*To put it right:* ask a coach to add them to the roster, or " +
-            "to the students or adults user group. Until then the " +
-            "conversation counts as an exception.",
+          "*To put it right:* ask a coach to add them to the team's " +
+            "lifecycle sheet. Until then the conversation counts as an " +
+            "exception.",
         ];
 
       case null:
