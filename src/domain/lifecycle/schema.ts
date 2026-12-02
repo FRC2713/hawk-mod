@@ -46,6 +46,11 @@ export const SHEET_TABS = {
     "Slack User ID",
     "Student Lead (Y/N)",
     "Slack Consent Expiry",
+    // For the grade Slack user groups (@seniors…@freshmen, #90), so nobody
+    // keeps them by hand. A year, not a birthday: it says which grade, and
+    // nothing else about the student. Read for groups only; never a policy
+    // input.
+    "Graduation Year",
   ],
   // For grp-parents: a student's Parent/Guardian contacts, unless ranked 99
   // ("on file, not to be contacted"). These columns and never a contact's name

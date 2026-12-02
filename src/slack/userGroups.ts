@@ -129,6 +129,27 @@ export async function setGroupMembership(
   });
 }
 
+/**
+ * Disables a user group, which is how a grade group is "emptied": Slack
+ * refuses an empty membership, and a disabled group mentions nobody. Its
+ * members are kept by Slack, so turning it back on is always followed by
+ * `setGroupMembership`. An administrator's user token, like the update.
+ */
+export async function disableGroup(
+  client: WebClient,
+  usergroupId: string
+): Promise<void> {
+  await client.usergroups.disable({ usergroup: usergroupId });
+}
+
+/** Turns a disabled user group back on. Set its membership straight after. */
+export async function enableGroup(
+  client: WebClient,
+  usergroupId: string
+): Promise<void> {
+  await client.usergroups.enable({ usergroup: usergroupId });
+}
+
 /** Every user group handle in the workspace, for "did you mean" messages. */
 export async function listGroupHandles(client: WebClient): Promise<string[]> {
   const list = await client.usergroups.list({ include_disabled: false });

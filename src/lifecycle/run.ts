@@ -130,7 +130,10 @@ import { botClient } from "../slack/tokens.js";
 import {
   decideSlackCopies,
   membershipAfter,
+  isGradeCopy,
+  moveNote,
   planSlackCopies,
+  removeWhy,
   SLACK_COPIES,
   SLACK_DIFFER_PREFIX,
   SLACK_GROUP_IDS,
@@ -147,10 +150,13 @@ import {
   formatSlackCopies,
   type ReadCopy,
 } from "../domain/lifecycle/slackGroupReport.js";
+import { unplacedStudents } from "../domain/lifecycle/grades.js";
 import {
   channelLabel,
   groupMembers,
   listUserGroups,
+  disableGroup,
+  enableGroup,
   setGroupMembership,
 } from "../slack/userGroups.js";
 
@@ -387,13 +393,24 @@ async function readSlackCopyInputs(slack: WebClient) {
       ? workspace.find((g) => g.id === id)
       : workspace.find((g) => g.handle.toLowerCase() === handle);
     if (!group) continue;
-    if (group.disabled) {
+    // A grade group is disabled by Apply when everyone moved out and nobody
+    // joined (#90): read it as empty, since it mentions nobody, and the next
+    // Apply with someone to add turns it back on. Any other copy disabled is
+    // someone's decision in Slack, and skipped.
+    const asEmpty = group.disabled && isGradeCopy(copy);
+    if (group.disabled && !asEmpty) {
       disabled.add(copy);
       continue;
     }
-    const members = await groupMembers(slack, group.id);
+    const members = asEmpty ? [] : await groupMembers(slack, group.id);
     actual[copy] = members;
-    if (id) found[copy] = { id: group.id, handle: group.handle };
+    if (id) {
+      found[copy] = {
+        id: group.id,
+        handle: group.handle,
+        ...(asEmpty ? { disabled: true } : {}),
+      };
+    }
     read[copy] = {
       id: group.id,
       handle: group.handle,
@@ -402,6 +419,7 @@ async function readSlackCopyInputs(slack: WebClient) {
         group.channels.map((c) => channelLabel(slack, c))
       ),
       byHandle: !id,
+      ...(asEmpty ? { disabled: true } : {}),
     };
   }
 
@@ -447,6 +465,7 @@ export async function slackGroupsReport(opts: {
         u.isDeleted ? `${u.realName}, deactivated` : u.realName,
       ])
     ),
+    unplaced: unplacedStudents(parsed.people, today()),
     dryRun: true,
   });
 }
@@ -527,7 +546,8 @@ export async function slackGroupsApply(opts: {
       }).filter((d) => !opts.force || d.copy === opts.force);
       const labels = personLabels(parsed.people);
       const who = (m: SlackMember) =>
-        m.personId ? labelOf(labels, m.personId) : m.slackUserId;
+        (m.personId ? labelOf(labels, m.personId) : m.slackUserId) +
+        moveNote(m);
       const rosterIds = new Map(
         listPeople(false).flatMap((p) =>
           p.person_id ? [[p.person_id, p.id] as const] : []
@@ -542,13 +562,27 @@ export async function slackGroupsApply(opts: {
           continue;
         }
         if (d.kind === "nothing") continue;
+        let enabled = false;
         try {
-          await setGroupMembership(
-            editor,
-            d.groupId,
-            membershipAfter(actual[d.copy] ?? [], d)
-          );
+          if (d.disable) {
+            await disableGroup(editor, d.groupId);
+          } else {
+            if (d.enable) {
+              await enableGroup(editor, d.groupId);
+              enabled = true;
+            }
+            await setGroupMembership(
+              editor,
+              d.groupId,
+              membershipAfter(actual[d.copy] ?? [], d)
+            );
+          }
         } catch (err) {
+          // Turned on, Slack brings back the members it had when disabled —
+          // last year's freshmen. Off again until the next Apply.
+          if (enabled) {
+            await disableGroup(editor, d.groupId).catch(() => undefined);
+          }
           lines.push(
             `@${d.handle}: Slack refused the change (${errorText(err)}).`
           );
@@ -575,9 +609,11 @@ export async function slackGroupsApply(opts: {
           `@${d.handle}: ` +
             [
               d.add.length ? `added ${d.add.map(who).join(", ")}` : "",
+              d.enable ? "turned back on" : "",
               d.remove.length
-                ? `removed ${d.remove.map(who).join(", ")} (lead/RA flag off)`
+                ? `removed ${d.remove.map(who).join(", ")} (${removeWhy(d.copy)})`
                 : "",
+              d.disable ? "disabled until someone joins" : "",
             ]
               .filter(Boolean)
               .join("; ")

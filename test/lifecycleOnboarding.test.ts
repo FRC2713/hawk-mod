@@ -75,6 +75,7 @@ function student(personId: string, extra: StudentExtra = {}): SheetPerson {
     roles: extra.roles ?? ["Student"],
     mentor: null,
     student: {
+      graduationYear: null,
       row: 2,
       schoolEmail:
         extra.schoolEmail === undefined

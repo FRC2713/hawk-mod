@@ -54,6 +54,7 @@ function student(
     roles: ["Student"],
     mentor: null,
     student: {
+      graduationYear: null,
       row: row++,
       schoolEmail,
       slackUserId,
