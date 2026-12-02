@@ -6,6 +6,11 @@ import { classifyConversation } from "../src/domain/rules/dmPolicy.js";
 
 const ASOF = "2026-08-12";
 
+// There is no "never quotes message content" test here, on purpose: the only
+// input `guidanceFor` takes is a `DmVerdict`, which records who is in a
+// conversation and never what anyone said. The type is the guarantee; a test
+// could only assert the absence of text it has no way to be given.
+
 let nextId = 1;
 
 function person(role: Role, screened: boolean): Person {
@@ -60,9 +65,14 @@ describe("guidance to an adult", () => {
     // in it, so this discloses nothing.
     assert.match(text, new RegExp(`<@${student.slack_user_id}>`));
     assert.match(text, /To put it right/);
-    // The fix is a new group message, and saying why stops it reading as a
-    // workaround someone invented.
-    assert.match(text, /cannot add someone to an existing direct message/);
+    // The fix is Add people with the history, so the second adult can see
+    // what was said and the thread is not lost.
+    assert.match(text, /add a second screened adult/);
+    assert.match(text, /Add people/);
+    assert.match(text, /include the conversation history/);
+    assert.match(text, /new group message; that's expected/);
+    // Slack can add people to a DM; guidance once said otherwise (#89).
+    assert.doesNotMatch(text, /cannot add/i);
   });
 
   it("asks a lone adult in a group DM to add a second", () => {
@@ -75,6 +85,9 @@ describe("guidance to an adult", () => {
     const text = guidanceFor(verdict);
     assert.ok(text);
     assert.match(text, /add another screened adult/);
+    assert.match(text, /Add people/);
+    assert.match(text, /include the conversation history/);
+    assert.doesNotMatch(text, /cannot add/i);
   });
 
   it("points an unknown participant at a coach, not at the adult", () => {
@@ -92,6 +105,10 @@ describe("guidance to an adult", () => {
     const text = guidanceFor(verdict);
     assert.ok(text);
     assert.match(text, /ask a coach/);
+    // Roles come only from the lifecycle sheet; the user groups are copies
+    // of it and decide nobody's role.
+    assert.match(text, /lifecycle sheet/);
+    assert.doesNotMatch(text, /user group/);
   });
 
   it("never accuses, and always says the finding still stands", () => {
