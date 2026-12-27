@@ -355,6 +355,11 @@ export type Unaccounted = {
  * group, so finding one there is worth a warning. An address that is an
  * alias of a Google account counts as that account's primary, and the other
  * way round.
+ *
+ * For a Google account, a mentor's Personal Email does not count either: a
+ * mentor's account is their RHR Email and nothing else. A team account typed
+ * there would otherwise go unmentioned whatever became of it, since a
+ * mentor's Personal Email is never looked for when they leave (#95).
  */
 export function planUnaccounted(args: {
   people: readonly SheetPerson[];
@@ -363,13 +368,19 @@ export function planUnaccounted(args: {
   groups: readonly DomainGroup[] | null;
 }): Unaccounted {
   const known = new Set<string>();
-  const add = (a: string | null | undefined) => {
-    if (a) known.add(addressKey(a));
+  // The same, less mentors' Personal Emails: what accounts for an account.
+  const knownAccounts = new Set<string>();
+  const add = (a: string | null | undefined, account = true) => {
+    if (!a) return;
+    known.add(addressKey(a));
+    if (account) knownAccounts.add(addressKey(a));
   };
   for (const p of args.people) {
     add(p.mentor?.rhrEmail);
     add(p.student?.schoolEmail);
-    if (!p.roles.includes("Student")) add(p.personalEmail);
+    if (!p.roles.includes("Student")) {
+      add(p.personalEmail, !p.roles.includes("Mentor"));
+    }
     for (const a of p.parentEmails) add(a);
   }
   for (const r of args.roster) add(r.email);
@@ -391,7 +402,7 @@ export function planUnaccounted(args: {
   const accounts: UnaccountedAccount[] = [];
   let suspended = 0;
   for (const a of args.directory ?? []) {
-    if (addressesOf(a).some((x) => known.has(addressKey(x)))) continue;
+    if (addressesOf(a).some((x) => knownAccounts.has(addressKey(x)))) continue;
     if (a.suspended) suspended++;
     else accounts.push({ account: lower(a.primaryEmail), admin: a.admin });
   }
@@ -435,7 +446,8 @@ export type FunctionalAccount = {
  * Its address is its Personal Email even on a row that wrongly has another
  * role as well, and is matched to a Google account as `planUnaccounted`
  * matches it: an account that stops being warned about as unknown because of
- * a row here is one this finds.
+ * a row here is one this finds. (With Mentor or Student on the row too, it
+ * is still warned about as unknown until it has a row of its own.)
  */
 export function functionalAccounts(
   people: readonly SheetPerson[],

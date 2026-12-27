@@ -178,8 +178,8 @@ describe("warnings for what nobody accounts for", () => {
       f.summary,
       "An active Google account the lifecycle sheet does not account for: " +
         "calendar@rhr.example. No one's RHR Email is this account. If it is a " +
-        "mentor's, put it on their row; if it belongs to the team and not " +
-        "to one person, add it to the sheet as a Functional Account. " +
+        "mentor's, put it on their row as their RHR Email; if it belongs to " +
+        "the team and not to one person, add it to the sheet as a Functional Account. " +
         "Nothing was changed."
     );
     assert.doesNotMatch(f.summary, /acknowledge/i);

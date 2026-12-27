@@ -736,7 +736,12 @@ group` refusing copies, the leaving buttons reaching Slack, and the
      `functional_account_admin`, which closes once the role is gone. The
      dry run lists them all. The role changes nothing about monitoring: a
      functional account is never on the roster, and if it has a Slack
-     account, `unknown_account` still says so. Accepted: like every address
+     account, `unknown_account` still says so. **A mentor's Personal Email
+     never accounts for a Google account**: a mentor's account is their RHR
+     Email and nothing else, so a team account typed there, or a row that is
+     wrongly both Mentor and Functional Account, stays a
+     `google_account_unknown` warning until the account has a row of its own
+     (Rachel, 2026-12-27). Accepted: like every address
      on the sheet, it no longer raises `group_outsider`.
    - **Step 7 is finished only after a test** on a throwaway person and
      Google account: join, leave, Remove from groups (its first real use),

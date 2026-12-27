@@ -589,6 +589,48 @@ describe("what nobody on the sheet accounts for", () => {
     assert.equal(u.suspended, 1);
   });
 
+  it("a mentor's Personal Email never accounts for a Google account, whatever their status or other role", () => {
+    for (const status of ["active", "inactive", "unknown"] as const) {
+      for (const roles of [
+        ["Mentor"],
+        ["Mentor", "Alumni"],
+        ["Mentor", "Functional Account"],
+      ] satisfies SheetPerson["roles"][]) {
+        const typed = {
+          ...mentor("P0001", { status, roles }),
+          personalEmail: "inbox@rhr.example",
+        };
+        const directory = [
+          account("p0001@rhr.example"),
+          account("inbox@rhr.example", { admin: true }),
+        ];
+        assert.deepEqual(
+          unaccounted({ people: [typed], directory }).accounts,
+          [{ account: "inbox@rhr.example", admin: true }],
+          `${status} ${roles.join("+")}`
+        );
+        // Nor is the shared account offered for suspension with the mentor's.
+        for (const l of plan({ people: [typed], directory }).leavers) {
+          assert.equal(l.google?.account, "p0001@rhr.example");
+        }
+        // A row of its own accounts for it.
+        assert.deepEqual(
+          unaccounted({
+            people: [
+              typed,
+              {
+                ...volunteer("P0090", { roles: ["Functional Account"] }),
+                personalEmail: "inbox@rhr.example",
+              },
+            ],
+            directory,
+          }).accounts,
+          []
+        );
+      }
+    }
+  });
+
   it("warns about members of other groups the sheet does not have, never of the nine it computes", () => {
     const tracked: DomainGroup = {
       id: GOOGLE_GROUP_IDS["grp-mentors"],
@@ -723,8 +765,6 @@ describe("Functional Accounts (#95)", () => {
   });
 
   it("still warns when the row wrongly has another role too", () => {
-    // The sheet accounts for a mentor's Personal Email, so without this
-    // nothing would mention the account at all.
     const both = {
       ...mentor("P0090", { roles: ["Mentor", "Functional Account"] }),
       personalEmail: "inbox@rhr.example",
@@ -733,11 +773,6 @@ describe("Functional Accounts (#95)", () => {
       account("p0090@rhr.example"),
       account("inbox@rhr.example", { admin: true }),
     ];
-    assert.deepEqual(
-      planUnaccounted({ people: [both], roster: [], directory, groups: [] })
-        .accounts,
-      []
-    );
     assert.deepEqual(
       warned([both], directory).map((a) => a.account),
       ["inbox@rhr.example"]

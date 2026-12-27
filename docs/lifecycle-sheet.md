@@ -290,7 +290,7 @@ One column per dropdown, values top-to-bottom. This is the **only** place free-t
 
 ### New functional account
 
-For a Google account that belongs to the team and not to one person. A mentor's own account is never one: it goes on their row as `RHR Email`.
+For a Google account that belongs to the team and not to one person. A mentor's own account is never one: it goes on their row as `RHR Email`. Never put a team account in a mentor's `Personal Email`: hawk-mod still warns that the sheet does not account for it.
 
 1. Check `People` first: the account may already have a row.
 2. Generate the next `Person ID` and add a `People` row. Put the account's name in the name columns (such as `Team` and `Calendar`) and its address in `Personal Email`. Set `Active/Inactive = Active` and `Status Changed Date = today`. Leave everything else blank.

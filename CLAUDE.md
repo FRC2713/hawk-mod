@@ -380,18 +380,20 @@ nine the sheet computes (`leaversInOtherGroups` in `lifecycle/run.ts`), owners
 and managers included. An address the sheet does not have in one of those
 other groups (`group_outsider`), and an active Google account no address on
 the sheet reaches (`google_account_unknown`), are warnings, never removals. A
-Google account that belongs to the team and not to one person goes on the
-sheet with the role **Functional Account**, its address in Personal Email,
-rather than being acknowledged (#95): the sheet is the visible list. It is
-never a roster row and changes nothing about monitoring; a row that also has
-another role is a sheet problem, and the other role keeps working. An Active
-one holding any Google admin role is `functional_account_admin`, a kind of its
-own so that an acknowledged `google_account_unknown` can never keep it quiet.
-Every close waits for a successful read of what it depends on. Gmail addresses
-are compared as Gmail does (`addressKey`: no dots, `+tags` or `googlemail`) —
-only to compare; Google is always sent the sheet's or the group's own
-spelling. `hawk-mod@`'s role needs the full Users → Update to suspend;
-"Suspend users" alone is refused (`docs/google-setup.md`, Part 4).
+mentor's Personal Email never accounts for a Google account; only their RHR
+Email does. A Google account that belongs to the team and not to one person
+goes on the sheet with the role **Functional Account**, its address in
+Personal Email, rather than being acknowledged (#95): the sheet is the visible
+list. It is never a roster row and changes nothing about monitoring; a row
+that also has another role is a sheet problem, and the other role keeps
+working. An Active one holding any Google admin role is
+`functional_account_admin`, a kind of its own so that an acknowledged
+`google_account_unknown` can never keep it quiet. Every close waits for a
+successful read of what it depends on. Gmail addresses are compared as Gmail
+does (`addressKey`: no dots, `+tags` or `googlemail`) — only to compare;
+Google is always sent the sheet's or the group's own spelling. `hawk-mod@`'s
+role needs the full Users → Update to suspend; "Suspend users" alone is
+refused (`docs/google-setup.md`, Part 4).
 
 **Two paths reach the same log.** Events (`src/slack/events.ts`) give real-time
 capture; the hourly backfill (`src/monitor/backfill.ts`) re-walks each adult's
