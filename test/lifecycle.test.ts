@@ -1381,7 +1381,7 @@ describe("a Functional Account (#95): on the sheet, and nowhere else", () => {
   const functional: Spec = {
     id: "P0090",
     roles: ["Functional Account"],
-    personalEmail: "p0090@rhr.example",
+    officialEmail: "p0090@redhawkrobotics.org",
   };
   const roster = (data: SheetData) =>
     planRoster({
@@ -1395,7 +1395,28 @@ describe("a Functional Account (#95): on the sheet, and nowhere else", () => {
     const { people, problems } = parseSheet(sheet(functional));
     assert.deepEqual(problems, []);
     assert.deepEqual(people[0]!.roles, ["Functional Account"]);
-    assert.equal(people[0]!.personalEmail, "p0090@rhr.example");
+    assert.equal(people[0]!.officialEmail, "p0090@redhawkrobotics.org");
+  });
+
+  it("is reported, whatever its status, with no Official Email or one off the team's domain", () => {
+    for (const status of ["Active", "Inactive"]) {
+      const messages = (officialEmail: string) => {
+        const { problems } = parseSheet(
+          sheet({ ...functional, status, officialEmail })
+        );
+        return problems.map((p) => [p.tab, p.personId, p.message]);
+      };
+      assert.deepEqual(messages(""), [
+        ["People", "P0090", "Functional Account with no Official Email"],
+      ]);
+      assert.deepEqual(messages("inbox@home.example"), [
+        [
+          "People",
+          "P0090",
+          "Functional Account's Official Email is not @redhawkrobotics.org",
+        ],
+      ]);
+    }
   });
 
   it("gets no roster row, no onboarding request and no group", () => {
@@ -1407,11 +1428,11 @@ describe("a Functional Account (#95): on the sheet, and nowhere else", () => {
     // Even with a Slack account at its address, which `unknown_account` keeps
     // reporting because there is no roster row.
     const slack = [
-      { id: "U90", email: "p0090@rhr.example", deactivated: false },
+      { id: "U90", email: "p0090@redhawkrobotics.org", deactivated: false },
     ];
     const directory = [
       {
-        primaryEmail: "p0090@rhr.example",
+        primaryEmail: "p0090@redhawkrobotics.org",
         aliases: [],
         suspended: false,
       },
@@ -1436,7 +1457,9 @@ describe("a Functional Account (#95): on the sheet, and nowhere else", () => {
           ...functional,
           roles: ["Functional Account", role],
           ...(role === "Mentor" ? { mentor: CLEARED } : {}),
-          ...(role === "Student" ? { student: {} } : {}),
+          ...(role === "Student"
+            ? { student: {}, officialEmail: "p0090@school.example" }
+            : {}),
         })
       );
       assert.deepEqual(

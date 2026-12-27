@@ -33,7 +33,8 @@ import {
  * Mentor or Student; a volunteer's or alumnus's Personal Email while they are Active. Any other
  * address on their row is left behind — so a graduate who is now an Active
  * Alumnus leaves their Official Email behind and keeps their Personal Email.
- * A Functional Account's address is in Personal Email too, and works the same.
+ * A Functional Account's Official Email is its own while it is Active, when
+ * that is the row's only role; with another role too, the other role decides.
  * A mentor's or student's Personal Email is never looked for: it is not how
  * anyone is added, and it may be a parent's place in a group of its own.
  *
@@ -155,9 +156,14 @@ function addressesOf(p: SheetPerson): Addresses {
   const put = (address: string | null | undefined, current: boolean) => {
     if (address) (current ? out.current : out.left).push(lower(address));
   };
-  put(p.officialEmail, belongsInSlack(p));
-  // Only when it is the address that is theirs here: a volunteer's, an
-  // alumnus's or a Functional Account's.
+  put(
+    p.officialEmail,
+    belongsInSlack(p) ||
+      (p.status === "active" &&
+        p.roles.length > 0 &&
+        p.roles.every((r) => r === "Functional Account"))
+  );
+  // Only when it is the address they are added by: a volunteer or alumnus.
   if (groupAddress(p) === p.personalEmail) {
     put(p.personalEmail, p.status === "active");
   }
@@ -356,7 +362,9 @@ export type Unaccounted = {
  * For a Google account, a mentor's Personal Email does not count either: a
  * mentor's account is their RHR Email and nothing else. A team account typed
  * there would otherwise go unmentioned whatever became of it, since a
- * mentor's Personal Email is never looked for when they leave (#95).
+ * mentor's Personal Email is never looked for when they leave (#95). Nor does
+ * a Functional Account's: its address is its Official Email, the only one
+ * checked for an admin role (`functionalAccounts`).
  */
 export function planUnaccounted(args: {
   people: readonly SheetPerson[];
@@ -365,7 +373,8 @@ export function planUnaccounted(args: {
   groups: readonly DomainGroup[] | null;
 }): Unaccounted {
   const known = new Set<string>();
-  // The same, less mentors' Personal Emails: what accounts for an account.
+  // The same, less the Personal Emails of mentors and Functional Accounts:
+  // what accounts for a Google account.
   const knownAccounts = new Set<string>();
   const add = (a: string | null | undefined, account = true) => {
     if (!a) return;
@@ -375,7 +384,10 @@ export function planUnaccounted(args: {
   for (const p of args.people) {
     add(p.officialEmail);
     if (!p.roles.includes("Student")) {
-      add(p.personalEmail, !p.roles.includes("Mentor"));
+      add(
+        p.personalEmail,
+        !p.roles.includes("Mentor") && !p.roles.includes("Functional Account")
+      );
     }
     for (const a of p.parentEmails) add(a);
   }
@@ -439,11 +451,10 @@ export type FunctionalAccount = {
 
 /**
  * Every Functional Account on the sheet, whatever its status, by Person ID.
- * Its address is its Personal Email even on a row that wrongly has another
+ * Its address is its Official Email, even on a row that wrongly has another
  * role as well, and is matched to a Google account as `planUnaccounted`
  * matches it: an account that stops being warned about as unknown because of
- * a row here is one this finds. (With Mentor or Student on the row too, it
- * is still warned about as unknown until it has a row of its own.)
+ * a row here is one this finds.
  */
 export function functionalAccounts(
   people: readonly SheetPerson[],
@@ -452,7 +463,7 @@ export function functionalAccounts(
   return people
     .filter((p) => p.roles.includes("Functional Account"))
     .map((p) => {
-      const key = p.personalEmail ? addressKey(p.personalEmail) : null;
+      const key = p.officialEmail ? addressKey(p.officialEmail) : null;
       const a = key
         ? directory?.find((x) =>
             [x.primaryEmail, ...x.aliases].some((y) => addressKey(y) === key)

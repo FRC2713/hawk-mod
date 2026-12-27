@@ -80,7 +80,8 @@ export type SheetPerson = {
    */
   shortName: string | null;
   /**
-   * The team address: a mentor's RHR email, a student's school email. Null
+   * The team address: a mentor's RHR email, a student's school email, a
+   * Functional Account's own address. Null
    * when blank or malformed, and never filled from Personal Email. A
    * graduate's row may still carry the one they had, which is how offboarding
    * knows what they left behind.
@@ -88,7 +89,7 @@ export type SheetPerson = {
   officialEmail: string | null;
   /**
    * Official Email is not on the domain their role calls for. Reported for
-   * both roles. A student's still works (the few exceptions are entered by
+   * all three roles. A student's still works (the few exceptions are entered by
    * hand); a mentor's is not used to add or invite them anywhere: see
    * `groupAddress`.
    */
@@ -701,7 +702,13 @@ export function parseSheet(
     // Whatever their status: an import pastes people in as Inactive and checks
     // them before they go Active. Someone wrongly listed as both roles is
     // read as a student, as groupAddress does.
-    const role = isStudent ? "Student" : isMentor ? "Mentor" : null;
+    const role = isStudent
+      ? "Student"
+      : isMentor
+        ? "Mentor"
+        : p.roles.includes("Functional Account")
+          ? "Functional Account"
+          : null;
     if (role && p.officialEmail) {
       const domain = isStudent ? domains.school : domains.team;
       if (!p.officialEmail.endsWith(`@${domain}`)) {
@@ -711,9 +718,9 @@ export function parseSheet(
           p.row,
           p.personId,
           `${role}'s Official Email is not @${domain}` +
-            (isStudent
-              ? ""
-              : "; they are not added to a group or invited to Slack by it")
+            (role === "Mentor"
+              ? "; they are not added to a group or invited to Slack by it"
+              : "")
         );
       }
     }
@@ -721,8 +728,10 @@ export function parseSheet(
     // groups and invites all skip an Inactive row, so a prospective mentor
     // (on the sheet before CORI) or a student not yet started is not a
     // problem for having none. An unknown status still is — it may be Active,
-    // and it is reported on its own above.
-    const reachable = p.status !== "inactive";
+    // and it is reported on its own above. A Functional Account's always
+    // matters: its address is all the row is for, and an Inactive one without
+    // it cannot be offered for suspension (#100).
+    const reachable = p.status !== "inactive" || role === "Functional Account";
     if (reachable && role && !p.officialEmail) {
       problems.add(
         "People",
@@ -820,8 +829,7 @@ export function parseSheet(
  * mentor who is an alum: one address per person, and it is the RHR one.)
  *
  * Volunteers and alumni are added by their personal address, which is the only
- * one they have. A Functional Account's address is in the same column, but the
- * sheet puts it in no group.
+ * one they have. A Functional Account is in no group.
  */
 export function groupAddress(p: SheetPerson): string | null {
   if (p.roles.includes("Student")) return p.officialEmail;

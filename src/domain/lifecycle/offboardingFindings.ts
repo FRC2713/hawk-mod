@@ -122,7 +122,8 @@ export function unknownGoogleAccountFinding(a: UnaccountedAccount): NewFinding {
       `${a.account}${a.admin ? ", which holds an admin role" : ""}. No one's ` +
       `Official Email is this account. If it is a mentor's, put it on their row ` +
       `as their Official Email; if it belongs to the team and not to one person, ` +
-      `add it to the sheet as a Functional Account. Nothing was changed.`,
+      `add it to the sheet as a Functional Account, with this address as its ` +
+      `Official Email. Nothing was changed.`,
     detail: { admin: a.admin },
   };
 }

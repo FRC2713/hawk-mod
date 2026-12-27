@@ -116,7 +116,11 @@ function functional(personId: string, extra: Extra = {}): SheetPerson {
   return {
     ...volunteer(personId, { roles: ["Functional Account"], ...extra }),
     name: `Account ${personId}`,
-    personalEmail: `${personId.toLowerCase()}@rhr.example`,
+    officialEmail:
+      extra.officialEmail === undefined
+        ? `${personId.toLowerCase()}@rhr.example`
+        : extra.officialEmail,
+    personalEmail: null,
   };
 }
 
@@ -640,10 +644,7 @@ describe("what nobody on the sheet accounts for", () => {
           unaccounted({
             people: [
               typed,
-              {
-                ...volunteer("P0090", { roles: ["Functional Account"] }),
-                personalEmail: "inbox@rhr.example",
-              },
+              functional("P0090", { officialEmail: "inbox@rhr.example" }),
             ],
             directory,
           }).accounts,
@@ -773,7 +774,7 @@ describe("Functional Accounts (#95)", () => {
   it("warns once when two rows reach one account", () => {
     const people = [
       functional("P0090"),
-      { ...functional("P0091"), personalEmail: "alias@rhr.example" },
+      functional("P0091", { officialEmail: "alias@rhr.example" }),
     ];
     assert.deepEqual(
       warned(people, [
@@ -788,8 +789,10 @@ describe("Functional Accounts (#95)", () => {
 
   it("still warns when the row wrongly has another role too", () => {
     const both = {
-      ...mentor("P0090", { roles: ["Mentor", "Functional Account"] }),
-      personalEmail: "inbox@rhr.example",
+      ...mentor("P0090", {
+        roles: ["Mentor", "Functional Account"],
+        officialEmail: "inbox@rhr.example",
+      }),
     };
     const directory = [
       account("p0090@rhr.example"),
@@ -802,7 +805,7 @@ describe("Functional Accounts (#95)", () => {
   });
 
   it("never warns about hawk-mod's own account, a suspended one, or a person's", () => {
-    const own = { ...functional("P0090"), personalEmail: SELF };
+    const own = functional("P0090", { officialEmail: SELF });
     assert.deepEqual(
       warned(
         [own, functional("P0091"), mentor("P0001")],
@@ -814,6 +817,33 @@ describe("Functional Accounts (#95)", () => {
       ),
       []
     );
+  });
+
+  it("its Personal Email accounts for nothing: only its Official Email is checked for an admin role", () => {
+    const row = {
+      ...functional("P0090", { officialEmail: null }),
+      personalEmail: "inbox@rhr.example",
+    };
+    const directory = [account("inbox@rhr.example", { admin: true })];
+    assert.deepEqual(warned([row], directory), []);
+    assert.deepEqual(
+      planUnaccounted({ people: [row], roster: [], directory, groups: [] })
+        .accounts,
+      [{ account: "inbox@rhr.example", admin: true }]
+    );
+  });
+
+  it("hides nothing the row's other role left behind", () => {
+    const directory = [account("p0090@rhr.example")];
+    const left = (roles: SheetPerson["roles"]) =>
+      plan({ people: [functional("P0090", { roles })], directory }).leavers.map(
+        (l) => l.google?.account
+      );
+    assert.deepEqual(left(["Alumni"]), ["p0090@rhr.example"]);
+    assert.deepEqual(left(["Alumni", "Functional Account"]), [
+      "p0090@rhr.example",
+    ]);
+    assert.deepEqual(left(["Functional Account"]), []);
   });
 
   it("an Inactive one is a leaver with an account to suspend, not an admin warning", () => {

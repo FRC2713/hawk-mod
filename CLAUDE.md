@@ -372,8 +372,8 @@ get one welcome DM on joining and one reminder a week later
 **Offboarding suspends, removes and reminds — each on a click** (step 7,
 capability I). The pure planner (`domain/lifecycle/offboarding.ts`) decides
 leaving **per address**: an Official Email is theirs while they are an Active
-Mentor or an Active Student, a Personal Email (volunteers, alumni, Functional
-Accounts) while Active; any other address on their row is
+Mentor or an Active Student (or an Active Functional Account and nothing else),
+a Personal Email (volunteers, alumni) while Active; any other address on their row is
 left behind, and an address anyone Active still uses (a parent's included)
 never is. A lapsed CORI is not leaving. The hourly `offboardingCheck` raises
 one `offboarding_accounts` alert per leaver with an account left — **Suspend
@@ -386,10 +386,10 @@ nine the sheet computes (`leaversInOtherGroups` in `lifecycle/run.ts`), owners
 and managers included. An address the sheet does not have in one of those
 other groups (`group_outsider`), and an active Google account no address on
 the sheet reaches (`google_account_unknown`), are warnings, never removals. A
-mentor's Personal Email never accounts for a Google account; only their
-Official Email does. A Google account that belongs to the team and not to one person
+mentor's or Functional Account's Personal Email never accounts for a Google
+account; only their Official Email does. A Google account that belongs to the team and not to one person
 goes on the sheet with the role **Functional Account**, its address in
-Personal Email, rather than being acknowledged (#95): the sheet is the visible
+Official Email, rather than being acknowledged (#95): the sheet is the visible
 list. It is never a roster row and changes nothing about monitoring; a row
 that also has another role is a sheet problem, and the other role keeps
 working. An Active one holding any Google admin role is
