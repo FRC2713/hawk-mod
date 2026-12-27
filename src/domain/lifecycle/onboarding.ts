@@ -1,7 +1,7 @@
 import type { IsoDate } from "../dates.js";
 import { consentStatus, mayHoldAccount } from "../rules/consent.js";
 import { hasAccess } from "./groups.js";
-import type { SheetPerson } from "./sheet.js";
+import { groupAddress, type SheetPerson } from "./sheet.js";
 
 /**
  * Step 6 of the lifecycle sync (capability H): what hawk-mod asks a person to
@@ -17,8 +17,8 @@ import type { SheetPerson } from "./sheet.js";
  * finding per request, so a request that is still true is not news.
  *
  * Addresses: a Slack invite carries the one address the person may be invited
- * by — RHR Email for a mentor, School Email for a student, and never a
- * personal one (`groupAddress`'s rule). Everything else names a Person ID.
+ * by — their Official Email, and never a personal one (`groupAddress`'s
+ * rule). Everything else names a Person ID.
  */
 
 /** A Slack account, as far as onboarding needs one. The caller leaves out bots. */
@@ -36,7 +36,7 @@ export type DirectoryAccount = {
   suspended: boolean;
 };
 
-/** Why an RHR Email on the sheet does not reach a working account. */
+/** Why a mentor's Official Email does not reach a working account. */
 export type RhrEmailProblem =
   /**
    * No Google account has this address. Usually not a mistake: the address
@@ -57,7 +57,7 @@ export type RhrEmailProblem =
 
 export type OnboardingRole = "mentor" | "student";
 
-/** What is wrong with an RHR Email that has an account behind it. */
+/** What is wrong with a mentor's Official Email that has an account behind it. */
 export type AccountProblem = Exclude<
   RhrEmailProblem,
   { kind: "not_an_account" }
@@ -66,17 +66,17 @@ export type AccountProblem = Exclude<
 export type OnboardingRequest =
   /**
    * An Active mentor with no Google account: a Super Admin creates it, at
-   * the RHR Email on the sheet, or — when that is blank — at an address
-   * agreed with them, which then goes on the sheet.
+   * the Official Email on the sheet, or — when that is blank, or not on the
+   * team's domain — at an address agreed with them, which then goes there.
    */
   | {
       kind: "google_account";
       personId: string;
       name: string;
-      /** The RHR Email on the sheet, or null if it is blank. */
+      /** Their RHR address on the sheet, or null if there is none. */
       address: string | null;
     }
-  /** An Active mentor's RHR Email is suspended, or an alias. */
+  /** An Active mentor's Official Email is suspended, or an alias. */
   | {
       kind: "rhr_email";
       personId: string;
@@ -113,7 +113,7 @@ export type OnboardingPlan = {
   requests: OnboardingRequest[];
   notReady: NotReady[];
   /**
-   * Whether RHR Emails were checked against Google. `false` when the
+   * Whether mentors' Official Emails were checked against Google. `false` when the
    * directory could not be read: no request that depends on Google is made
    * (an account to create at a filled-in address, a suspended account, an
    * alias), and so none that is open may be closed on the strength of this
@@ -125,8 +125,7 @@ export type OnboardingPlan = {
 /**
  * Who onboarding looks at, and as what. Only Active people: `unknown` is the
  * cautious reading, as for groups. A student who is also a mentor is onboarded
- * as a student — one address per person, and for a student it is the School
- * Email. Volunteers and alumni are never in Slack.
+ * as a student. Volunteers and alumni are never in Slack.
  */
 function onboardingRole(p: SheetPerson): OnboardingRole | null {
   if (p.status !== "active") return null;
@@ -138,7 +137,7 @@ function onboardingRole(p: SheetPerson): OnboardingRole | null {
 const lower = (s: string) => s.toLowerCase();
 
 /**
- * Whether an RHR Email is a working Google account, or `null` if it is.
+ * Whether a mentor's Official Email is a working Google account, or `null` if it is.
  * Directory addresses are compared lower-cased, as Google does.
  */
 export function rhrEmailProblem(
@@ -200,7 +199,7 @@ export function planOnboarding(
     const { personId, name } = p;
 
     if (role === "mentor") {
-      const rhr = p.mentor?.rhrEmail ?? null;
+      const rhr = groupAddress(p);
       if (!rhr) {
         // Not waiting for CORI: the account may exist before CORI is done;
         // it joins no group and gets no Slack invite until then.
@@ -220,11 +219,7 @@ export function planOnboarding(
       } else if (problem) {
         requests.push({ kind: "rhr_email", personId, name, problem });
       }
-      const account = slackAccountOf(
-        p.mentor?.slackUserId ?? null,
-        rhr,
-        slackAccounts
-      );
+      const account = slackAccountOf(p.slackUserId, rhr, slackAccounts);
       if (account && !account.deactivated) continue;
       if (!hasAccess(p, asOf)) {
         notReady.push({
@@ -245,7 +240,7 @@ export function planOnboarding(
           reason:
             problem.kind === "not_an_account"
               ? "their Google account has not been created yet"
-              : "their RHR Email needs fixing first",
+              : "their Official Email needs fixing first",
         });
         continue;
       }
@@ -263,12 +258,8 @@ export function planOnboarding(
       continue;
     }
 
-    const school = p.student?.schoolEmail ?? null;
-    const account = slackAccountOf(
-      p.student?.slackUserId ?? null,
-      school,
-      slackAccounts
-    );
+    const address = groupAddress(p);
+    const account = slackAccountOf(p.slackUserId, address, slackAccounts);
     if (account && !account.deactivated) continue;
     const consent = consentStatus(
       {
@@ -298,19 +289,17 @@ export function planOnboarding(
       });
       continue;
     }
-    if (!school) {
-      // Never reached some other way: a student is invited by School Email
+    if (!address) {
+      // Never reached some other way: a student is invited by Official Email
       // or not at all.
-      notReady.push({ personId, role, reason: "no School Email on the sheet" });
+      notReady.push({
+        personId,
+        role,
+        reason: "no Official Email on the sheet",
+      });
       continue;
     }
-    requests.push({
-      kind: "slack_invite",
-      personId,
-      name,
-      role,
-      address: school,
-    });
+    requests.push({ kind: "slack_invite", personId, name, role, address });
   }
 
   return { requests, notReady, directoryChecked: directory !== null };

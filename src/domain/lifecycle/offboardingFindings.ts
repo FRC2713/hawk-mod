@@ -17,7 +17,7 @@ import {
  *   no admin role, and a line asking an admin to deactivate their Slack
  *   account, which Slack Pro gives hawk-mod no way to do. It closes on its
  *   own once Google and Slack show both done.
- * - `google_account_unknown`: an active Google account no one's RHR Email
+ * - `google_account_unknown`: an active Google account no one's Official Email
  *   reaches. A warning: it may be a shared account, acknowledged once.
  * - `group_outsider`: an address the sheet does not have, in a group the
  *   sheet does not compute. A warning, never a removal: those groups can
@@ -113,7 +113,7 @@ export function unknownGoogleAccountFinding(a: UnaccountedAccount): NewFinding {
     summary:
       `An active Google account the lifecycle sheet does not account for: ` +
       `${a.account}${a.admin ? ", which holds an admin role" : ""}. No one's ` +
-      `RHR Email is this account. If it is a mentor's, put it on their row; ` +
+      `Official Email is this account. If it is a mentor's, put it on their row; ` +
       `if it is a shared account, acknowledge this. Nothing was changed.`,
     detail: { admin: a.admin },
   };

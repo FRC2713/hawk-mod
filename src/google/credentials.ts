@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { JWT } from "google-auth-library";
+import type { OfficialDomains } from "../domain/lifecycle/sheet.js";
 
 /**
  * Google access is optional. A host with none of these set keeps doing
@@ -58,6 +59,17 @@ function keyJson(env: GoogleEnv): string {
 /** The team's Google Workspace domain; group addresses are `grp-…@` it. */
 export function googleDomain(): string {
   return process.env.GOOGLE_DOMAIN?.trim() || "redhawkrobotics.org";
+}
+
+/**
+ * The school's email domain. The team works with one school, so this is one
+ * domain and not a list (Rachel, 2026-12-27).
+ */
+const SCHOOL_DOMAIN = "melroseschools.com";
+
+/** The domains an Official Email on the lifecycle sheet is checked against. */
+export function officialDomains(): OfficialDomains {
+  return { team: googleDomain().toLowerCase(), school: SCHOOL_DOMAIN };
 }
 
 /**

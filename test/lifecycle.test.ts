@@ -16,10 +16,16 @@ import {
   type SheetRow,
   type SheetTab,
 } from "../src/domain/lifecycle/schema.js";
-import { parseSheet } from "../src/domain/lifecycle/sheet.js";
+import {
+  groupAddress,
+  parseSheet as parse,
+} from "../src/domain/lifecycle/sheet.js";
 import { columnLetter } from "../src/google/sheets.js";
 
 const AS_OF = "2026-09-25";
+
+const DOMAINS = { team: "redhawkrobotics.org", school: "school.example" };
+const parseSheet = (data: SheetData) => parse(data, DOMAINS);
 
 /** A row with every allowlisted column blank except the ones given. */
 function row<T extends SheetTab>(
@@ -37,6 +43,9 @@ type Spec = {
   roles?: string[];
   mentor?: Partial<Record<Header<"Mentor_Details">, string>>;
   student?: Partial<Record<Header<"Student_Details">, string>>;
+  /** People's Official Email; by default an address on their role's domain. */
+  officialEmail?: string;
+  slackUserId?: string;
   personalEmail?: string;
   /** Emergency_Contacts rows: [Email, Relationship, Rank, CORI Expiry?]. */
   contacts?: [string, string, string, string?][];
@@ -65,7 +74,15 @@ function sheet(...specs: Spec[]): SheetData {
         "Person ID": s.id,
         "Legal First Name": `First${s.id}`,
         "Legal Last Name": `Last${s.id}`,
+        "Official Email":
+          s.officialEmail ??
+          (s.mentor
+            ? `${s.id.toLowerCase()}@${DOMAINS.team}`
+            : s.student
+              ? `${s.id.toLowerCase()}@${DOMAINS.school}`
+              : ""),
         "Personal Email": s.personalEmail ?? "",
+        "Slack User ID": s.slackUserId ?? "",
         "Active/Inactive": s.status ?? "Active",
       })
     );
@@ -81,7 +98,6 @@ function sheet(...specs: Spec[]): SheetData {
       data.Mentor_Details.push(
         row("Mentor_Details", data.Mentor_Details.length + 2, {
           "Person ID": s.id,
-          "RHR Email": `${s.id.toLowerCase()}@redhawkrobotics.org`,
           ...s.mentor,
         })
       );
@@ -101,7 +117,6 @@ function sheet(...specs: Spec[]): SheetData {
       data.Student_Details.push(
         row("Student_Details", data.Student_Details.length + 2, {
           "Person ID": s.id,
-          "School Email": `${s.id.toLowerCase()}@school.example`,
           "Graduation Year": "2028",
           ...s.student,
         })
@@ -166,20 +181,18 @@ describe("lifecycle sheet shape", () => {
 describe("lifecycle sheet parsing", () => {
   it("reassembles a person from their tabs", () => {
     const { people, problems } = parseSheet(
-      sheet(
-        mentor("P0010", {
-          "Mentor Lead (Y/N)": "Y",
-          "Slack User ID": "U123ABC",
-        })
-      )
+      sheet({
+        ...mentor("P0010", { "Mentor Lead (Y/N)": "Y" }),
+        slackUserId: "U123ABC",
+      })
     );
     assert.deepEqual(problems, []);
     assert.equal(people.length, 1);
     const [p] = people;
     assert.equal(p!.status, "active");
     assert.deepEqual(p!.roles, ["Mentor"]);
-    assert.equal(p!.mentor?.rhrEmail, "p0010@redhawkrobotics.org");
-    assert.equal(p!.mentor?.slackUserId, "U123ABC");
+    assert.equal(p!.officialEmail, "p0010@redhawkrobotics.org");
+    assert.equal(p!.slackUserId, "U123ABC");
     assert.equal(p!.mentor?.lead, true);
     assert.equal(p!.mentor?.ra, false);
   });
@@ -304,19 +317,19 @@ describe("lifecycle sheet parsing", () => {
     assert.ok(problems.some((p) => p.message === "both Student and Mentor"));
   });
 
-  it("reports a missing RHR or School Email only for someone not Inactive", () => {
+  it("reports a missing Official Email only for someone not Inactive", () => {
     const messages = (status: string) =>
       parseSheet(
         sheet(
-          { ...mentor("P0010", { "RHR Email": "" }), status },
-          { ...student("P0011", { "School Email": "" }), status }
+          { ...mentor("P0010"), officialEmail: "", status },
+          { ...student("P0011"), officialEmail: "", status }
         )
       ).problems.map((p) => [p.personId, p.message]);
 
     // Active: they are to be reached, and cannot be.
     assert.deepEqual(messages("Active"), [
-      ["P0010", "Mentor with no RHR Email"],
-      ["P0011", "Student with no School Email"],
+      ["P0010", "Mentor with no Official Email"],
+      ["P0011", "Student with no Official Email"],
     ]);
     // Inactive: a prospective mentor before CORI, or a student not yet
     // started. Nothing reaches them, so nothing is missing yet.
@@ -327,8 +340,8 @@ describe("lifecycle sheet parsing", () => {
         ([, m]) => m !== "Active/Inactive is blank or unknown"
       ),
       [
-        ["P0010", "Mentor with no RHR Email"],
-        ["P0011", "Student with no School Email"],
+        ["P0010", "Mentor with no Official Email"],
+        ["P0011", "Student with no Official Email"],
       ]
     );
   });
@@ -346,7 +359,7 @@ describe("lifecycle sheet parsing", () => {
   it("never puts a cell's value in a problem", () => {
     const secret = "someone@private.example";
     const { problems } = parseSheet(
-      sheet(mentor("P0010", { "RHR Email": `not an email ${secret}` }))
+      sheet({ ...mentor("P0010"), officialEmail: `not an email ${secret}` })
     );
     assert.ok(problems.length > 0);
     for (const p of problems) assert.ok(!p.message.includes(secret));
@@ -359,9 +372,13 @@ describe("lifecycle sheet parsing", () => {
       "zoë@redhawkrobotics.org",
       "\ufeffp0010@redhawkrobotics.org", // byte-order mark
     ]) {
-      const parsed = parseSheet(sheet(mentor("P0010", { "RHR Email": bad })));
-      assert.equal(parsed.people[0]!.mentor?.rhrEmail, null, bad);
-      const problem = parsed.problems.find((p) => p.message.includes("RHR"));
+      const parsed = parseSheet(
+        sheet({ ...mentor("P0010"), officialEmail: bad })
+      );
+      assert.equal(parsed.people[0]!.officialEmail, null, bad);
+      const problem = parsed.problems.find((p) =>
+        p.message.includes("Official Email")
+      );
       assert.equal(problem?.personId, "P0010");
       assert.match(problem!.message, /hidden or non-ASCII/);
       assert.ok(!problem!.message.includes("redhawkrobotics"));
@@ -370,10 +387,12 @@ describe("lifecycle sheet parsing", () => {
 
   it("still calls a visible space not an email address", () => {
     const { problems } = parseSheet(
-      sheet(mentor("P0010", { "RHR Email": "p0010 @redhawkrobotics.org" }))
+      sheet({ ...mentor("P0010"), officialEmail: "p0010 @redhawkrobotics.org" })
     );
     assert.ok(
-      problems.some((p) => p.message === "RHR Email is not an email address")
+      problems.some(
+        (p) => p.message === "Official Email is not an email address"
+      )
     );
   });
 
@@ -400,34 +419,214 @@ describe("lifecycle sheet parsing", () => {
   });
 });
 
+describe("Official Email and Slack User ID on People (#100)", () => {
+  const messages = (...specs: Spec[]) =>
+    parseSheet(sheet(...specs)).problems.map((p) => [
+      p.personId,
+      p.tab,
+      p.row,
+      p.message,
+    ]);
+
+  it("expects both columns on People, and refuses the sheet without them", () => {
+    const { problem } = locateHeaders(
+      "People",
+      SHEET_TABS.People.filter(
+        (h) => h !== "Official Email" && h !== "Slack User ID"
+      )
+    );
+    assert.deepEqual(problem?.missing, ["Official Email", "Slack User ID"]);
+  });
+
+  it("reads them only from People, even with the old cells filled", () => {
+    const { people } = parseSheet(
+      sheet(
+        {
+          ...mentor("P0010", {
+            "RHR Email": "old@redhawkrobotics.org",
+            "Slack User ID": "UOLD",
+          }),
+          officialEmail: "",
+        },
+        {
+          ...student("P0020", {
+            "School Email": "old@school.example",
+            "Slack User ID": "UOLD2",
+          }),
+          officialEmail: "",
+          personalEmail: "kid@home.example",
+        }
+      )
+    );
+    assert.deepEqual(
+      people.map((p) => [p.officialEmail, p.slackUserId, groupAddress(p)]),
+      [
+        [null, null, null],
+        [null, null, null],
+      ]
+    );
+  });
+
+  it("reports each row where old and new disagree, by Person ID and never by value", () => {
+    const got = messages(
+      {
+        ...mentor("P0010", {
+          "RHR Email": "old@redhawkrobotics.org",
+          "Slack User ID": "UOLD",
+        }),
+        slackUserId: "UNEW",
+      },
+      {
+        ...student("P0020", {
+          "School Email": "p0020@school.example",
+          "Slack User ID": "UOLD2",
+        }),
+        status: "Inactive",
+        officialEmail: "",
+      }
+    );
+    assert.deepEqual(got, [
+      [
+        "P0010",
+        "Mentor_Details",
+        2,
+        "RHR Email here differs from Official Email on People row 2; hawk-mod reads only People",
+      ],
+      [
+        "P0010",
+        "Mentor_Details",
+        2,
+        "Slack User ID here differs from Slack User ID on People row 2; hawk-mod reads only People",
+      ],
+      [
+        "P0020",
+        "Student_Details",
+        2,
+        "School Email is filled in here, but Official Email on People row 3 is blank; hawk-mod reads only People",
+      ],
+      [
+        "P0020",
+        "Student_Details",
+        2,
+        "Slack User ID is filled in here, but Slack User ID on People row 3 is blank; hawk-mod reads only People",
+      ],
+    ]);
+  });
+
+  it("says nothing when they agree, ignoring case, or when only the new one is filled", () => {
+    assert.deepEqual(
+      messages(
+        {
+          ...mentor("P0010", {
+            "RHR Email": "P0010@RedHawkRobotics.org",
+            "Slack User ID": "U1ABC",
+          }),
+          slackUserId: "U1ABC",
+        },
+        { ...student("P0020"), slackUserId: "U2ABC" }
+      ),
+      []
+    );
+  });
+
+  it("reports a mentor off the team's domain, Inactive included", () => {
+    const m = { ...mentor("P0010"), officialEmail: "pat@home.example" };
+    for (const status of ["Active", "Inactive"]) {
+      assert.deepEqual(messages({ ...m, status }), [
+        [
+          "P0010",
+          "People",
+          2,
+          "Mentor's Official Email is not @redhawkrobotics.org; they are not added to a group or invited to Slack by it",
+        ],
+      ]);
+    }
+  });
+
+  it("reports a student off the school's domain, and still adds them by it", () => {
+    const parsed = parseSheet(
+      sheet({ ...student("P0020"), officialEmail: "kid@other.example" })
+    );
+    assert.deepEqual(
+      parsed.problems.map((p) => p.message),
+      ["Student's Official Email is not @school.example"]
+    );
+    assert.equal(groupAddress(parsed.people[0]!), "kid@other.example");
+  });
+
+  it("is not fooled by a domain that only ends alike", () => {
+    assert.equal(
+      messages({
+        ...mentor("P0010"),
+        officialEmail: "pat@notredhawkrobotics.org",
+      }).length,
+      1
+    );
+  });
+
+  it("raises nothing for an RHR address that is also the Personal Email", () => {
+    assert.deepEqual(
+      messages({
+        ...mentor("P0010"),
+        personalEmail: "p0010@redhawkrobotics.org",
+      }),
+      []
+    );
+  });
+
+  it("asks nothing of a volunteer or alum, who are added by Personal Email", () => {
+    const parsed = parseSheet(
+      sheet(
+        {
+          id: "P0030",
+          roles: ["Volunteer"],
+          personalEmail: "vol@home.example",
+        },
+        // A graduate's school address may still be on their row.
+        {
+          id: "P0031",
+          roles: ["Alumni"],
+          officialEmail: "p0031@school.example",
+          personalEmail: "alum@home.example",
+        }
+      )
+    );
+    assert.deepEqual(parsed.problems, []);
+    assert.deepEqual(parsed.people.map(groupAddress), [
+      "vol@home.example",
+      "alum@home.example",
+    ]);
+  });
+});
+
 describe("one person, one Person ID (#65)", () => {
   const dup = <T extends { message: string }>(problems: T[]) =>
     problems.filter((p) => /one person has one Person ID/.test(p.message));
 
-  it("reports two Person IDs with the same School Email, by Person ID and row", () => {
+  it("reports two Person IDs with the same Official Email, by Person ID and row", () => {
     const { problems } = parseSheet(
       sheet(
-        student("P0020", { "School Email": "kid@school.example" }),
+        { ...student("P0020"), officialEmail: "kid@school.example" },
         student("P0021"),
-        student("P0042", { "School Email": "Kid@School.example" })
+        { ...student("P0042"), officialEmail: "Kid@School.example" }
       )
     );
     assert.deepEqual(dup(problems), [
       {
-        tab: "Student_Details",
+        tab: "People",
         row: 2,
         personId: "P0020",
         message:
-          "School Email is also on P0042's Student_Details row 4; one person has one Person ID",
+          "Official Email is also on P0042's People row 4; one person has one Person ID",
       },
     ]);
   });
 
-  it("reports two Person IDs with the same RHR Email", () => {
+  it("reports two Person IDs with the same Official Email, for mentors too", () => {
     const { problems } = parseSheet(
       sheet(
-        mentor("P0010", { "RHR Email": "pat@redhawkrobotics.org" }),
-        mentor("P0011", { "RHR Email": "pat@redhawkrobotics.org" })
+        { ...mentor("P0010"), officialEmail: "pat@redhawkrobotics.org" },
+        { ...mentor("P0011"), officialEmail: "pat@redhawkrobotics.org" }
       )
     );
     assert.equal(dup(problems).length, 1);
@@ -437,8 +636,8 @@ describe("one person, one Person ID (#65)", () => {
   it("compares Gmail addresses as Gmail does", () => {
     const { problems } = parseSheet(
       sheet(
-        student("P0020", { "School Email": "first.last@gmail.com" }),
-        student("P0021", { "School Email": "firstlast+team@gmail.com" })
+        { ...student("P0020"), officialEmail: "first.last@gmail.com" },
+        { ...student("P0021"), officialEmail: "firstlast+team@gmail.com" }
       )
     );
     assert.equal(dup(problems).length, 1);
@@ -447,8 +646,8 @@ describe("one person, one Person ID (#65)", () => {
   it("never names the address", () => {
     const { problems } = parseSheet(
       sheet(
-        student("P0020", { "School Email": "kid@school.example" }),
-        student("P0042", { "School Email": "kid@school.example" })
+        { ...student("P0020"), officialEmail: "kid@school.example" },
+        { ...student("P0042"), officialEmail: "kid@school.example" }
       )
     );
     assert.ok(dup(problems).every((p) => !p.message.includes("kid@")));
@@ -549,7 +748,8 @@ describe("computed groups", () => {
     const { people } = parseSheet(
       sheet(
         {
-          ...student("P0050", { "School Email": "" }),
+          ...student("P0050"),
+          officialEmail: "",
           personalEmail: "kid@home.example",
         },
         {
@@ -569,7 +769,8 @@ describe("computed groups", () => {
     const plan = planLifecycle(
       parseSheet(
         sheet({
-          ...student("P0050", { "School Email": "" }),
+          ...student("P0050"),
+          officialEmail: "",
           personalEmail: "kid@home.example",
         })
       ),
@@ -603,7 +804,7 @@ describe("computed groups", () => {
         mentor("P0011", { "Background Screening Expiry": "" }),
         { ...mentor("P0012"), roles: ["Mentor", "Alumni"] },
         student("P0020", { "Student Lead (Y/N)": "Y" }),
-        student("P0021", { "School Email": "" }),
+        { ...student("P0021"), officialEmail: "" },
         { ...student("P0022"), status: "Inactive" }
       )
     );
@@ -627,7 +828,8 @@ describe("computed groups", () => {
     // The access plan makes mentor groups domain accounts only.
     const { people } = parseSheet(
       sheet({
-        ...mentor("P0013", { "RHR Email": "" }),
+        ...mentor("P0013"),
+        officialEmail: "",
         personalEmail: "mentor@home.example",
       })
     );
@@ -1071,26 +1273,46 @@ describe("planning a Google Group: joining is automatic, leaving waits", () => {
     assert.equal(g("grp-students").held[0]?.reason, "not_on_sheet");
   });
 
-  it("holds a second address of someone who still belongs", () => {
-    // A mentor who is also an alum is added by RHR address; their old
-    // school address in grp-alumni is theirs, but not how they are added.
+  it("never adds a mentor by a personal address in Official Email, and holds one already in", () => {
     const g = plan(
       [
-        {
-          ...mentor("P0010"),
-          roles: ["Mentor", "Alumni"],
-          student: {},
-        },
+        { ...mentor("P0010"), officialEmail: "pat@home.example" },
+        { ...mentor("P0011"), officialEmail: "sam@home.example" },
       ],
-      { "grp-alumni": ["p0010@redhawkrobotics.org", "p0010@school.example"] }
+      { "grp-mentors": ["pat@home.example"] }
     );
-    assert.deepEqual(g("grp-alumni").held, [
+    assert.deepEqual(g("grp-mentors").add, []);
+    assert.deepEqual(g("grp-mentors").automatic, []);
+    assert.deepEqual(g("grp-mentors").held, [
       {
-        address: "p0010@school.example",
+        address: "pat@home.example",
         personIds: ["P0010"],
         reason: "other_address",
       },
     ]);
+  });
+
+  it("removes nobody whose Official Email was blanked or mistyped", () => {
+    for (const officialEmail of ["", "not an address", "typo@school.example"]) {
+      const g = plan(
+        [
+          { ...student("P0020", { "Student Lead (Y/N)": "Y" }), officialEmail },
+          student("P0021"),
+        ],
+        {
+          "grp-students": ["p0020@school.example", "p0021@school.example"],
+          "grp-student-leads": ["p0020@school.example"],
+        }
+      );
+      for (const group of ["grp-students", "grp-student-leads"] as const) {
+        assert.deepEqual(g(group).automatic, [], officialEmail);
+        assert.deepEqual(
+          g(group).held.map((h) => [h.address, h.reason]),
+          [["p0020@school.example", "not_on_sheet"]],
+          officialEmail
+        );
+      }
+    }
   });
 
   it("holds a parent only when the last child's listing goes", () => {

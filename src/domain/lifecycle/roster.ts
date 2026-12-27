@@ -1,6 +1,6 @@
 import type { IsoDate } from "../dates.js";
 import type { Person, Role } from "../people.js";
-import type { MentorDetails, SheetPerson, StudentDetails } from "./sheet.js";
+import type { MentorDetails, SheetPerson } from "./sheet.js";
 import type { SlackAccount } from "./slackIds.js";
 
 /**
@@ -110,8 +110,7 @@ type Sided = {
   declares: "student" | "adult" | null;
   /** Both Student and Mentor: too ambiguous to act on at all. */
   ambiguous: boolean;
-  /** The details row carrying their identity email and Slack User ID. */
-  details: MentorDetails | StudentDetails | null;
+  /** Their Official Email: the identity email. */
   email: string | null;
   slackId: string | null;
   /** The sheet contradicts itself about them; see the sheet_conflict. */
@@ -136,19 +135,7 @@ function identity(s: SheetPerson): Omit<Sided, "slackId" | "s" | "conflicted"> {
       : mentor
         ? "adult"
         : null;
-  // The identity address is the one the declared role owns. Someone the
-  // sheet no longer declares — an alum — keeps whichever they had.
-  const details: MentorDetails | StudentDetails | null =
-    (declares === "student" ? s.student : null) ??
-    (declares === "adult" ? s.mentor : null) ??
-    (declares === null ? (s.mentor ?? s.student) : null);
-  const email =
-    details === null
-      ? null
-      : "rhrEmail" in details
-        ? details.rhrEmail
-        : details.schoolEmail;
-  return { declares, ambiguous, details, email: lower(email) };
+  return { declares, ambiguous, email: lower(s.officialEmail) };
 }
 
 /** The dates a sheet person's details rows say, blanks included. */
@@ -209,7 +196,7 @@ export function planRoster(args: {
   // --- Each sheet person's identity, and the Slack account it points at.
   const sided: Sided[] = args.sheet.map((s) => {
     const id = identity(s);
-    const typed = id.details?.slackUserId ?? null;
+    const typed = s.slackUserId;
     let slackId: string | null = null;
     let conflicted = false;
     if (id.ambiguous) {
@@ -372,36 +359,36 @@ export function planRoster(args: {
     if (!r.person_id) set.person_id = personId;
     if (x.s.name && x.s.name !== r.full_name) set.full_name = x.s.name;
 
-    // Identity email, and the Slack account, only when the sheet has a
-    // details row to say so.
-    if (x.details) {
-      if (lower(r.email) !== x.email) {
-        if (x.email && takenBySomeoneElse(heldEmail, x.email, r.id)) {
-          conflict(
-            personId,
-            r.id,
-            "their identity email is on another roster row"
-          );
-        } else {
-          set.email = x.email;
-        }
+    // Identity email, and the Slack account. A blank Slack User ID changes
+    // nothing. A blank Official Email clears the address of a mentor or
+    // student, who should have one; a volunteer or alum is meant to have
+    // none, so theirs says nothing and the row keeps what it had.
+    if (lower(r.email) !== x.email && (x.email || x.declares)) {
+      if (x.email && takenBySomeoneElse(heldEmail, x.email, r.id)) {
+        conflict(
+          personId,
+          r.id,
+          "their identity email is on another roster row"
+        );
+      } else {
+        set.email = x.email;
       }
-      if (x.slackId && x.slackId !== r.slack_user_id) {
-        if (r.slack_user_id) {
-          conflict(
-            personId,
-            r.id,
-            "the Slack User ID on the sheet is a different account from the one hawk-mod has"
-          );
-        } else if (takenBySomeoneElse(heldSlack, x.slackId, r.id)) {
-          conflict(
-            personId,
-            r.id,
-            "their Slack account is on another roster row"
-          );
-        } else {
-          set.slack_user_id = x.slackId;
-        }
+    }
+    if (x.slackId && x.slackId !== r.slack_user_id) {
+      if (r.slack_user_id) {
+        conflict(
+          personId,
+          r.id,
+          "the Slack User ID on the sheet is a different account from the one hawk-mod has"
+        );
+      } else if (takenBySomeoneElse(heldSlack, x.slackId, r.id)) {
+        conflict(
+          personId,
+          r.id,
+          "their Slack account is on another roster row"
+        );
+      } else {
+        set.slack_user_id = x.slackId;
       }
     }
 

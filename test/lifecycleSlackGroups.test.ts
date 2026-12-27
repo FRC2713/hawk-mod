@@ -31,13 +31,15 @@ function mentor(
     personId,
     name: `Mentor ${personId}`,
     shortName: null,
+    row: 2,
+    officialEmail: `${personId.toLowerCase()}@rhr.example`,
+    offDomain: false,
+    slackUserId: null,
     personalEmail: null,
     status: "active",
     roles: ["Mentor"],
     mentor: {
       row: 2,
-      rhrEmail: `${personId.toLowerCase()}@rhr.example`,
-      slackUserId: null,
       yptExpiry: extra.yptExpiry ?? "2027-08-01",
       screeningExpiry: "2028-06-01",
       coriExpiry:
@@ -62,6 +64,10 @@ function student(
     personId,
     name: `Student ${personId}`,
     shortName: null,
+    row: 2,
+    officialEmail: `${personId.toLowerCase()}@school.example`,
+    offDomain: false,
+    slackUserId: null,
     personalEmail: null,
     status: "active",
     roles: ["Student"],
@@ -69,8 +75,6 @@ function student(
     student: {
       graduationYear: null,
       row: 2,
-      schoolEmail: `${personId.toLowerCase()}@school.example`,
-      slackUserId: null,
       lead: extra.lead ?? false,
       slackConsentExpiry:
         extra.slackConsentExpiry === undefined

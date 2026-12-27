@@ -33,14 +33,16 @@ function student(
     personId,
     name: `Student ${personId}`,
     shortName: `Student ${personId.slice(-2)}.`,
+    row: 2,
+    officialEmail: `${personId.toLowerCase()}@school.example`,
+    offDomain: false,
+    slackUserId: null,
     personalEmail: null,
     status: "active",
     roles: ["Student"],
     mentor: null,
     student: {
       row: 2,
-      schoolEmail: `${personId.toLowerCase()}@school.example`,
-      slackUserId: null,
       lead: false,
       slackConsentExpiry:
         slackConsentExpiry === undefined ? "2027-08-01" : slackConsentExpiry,

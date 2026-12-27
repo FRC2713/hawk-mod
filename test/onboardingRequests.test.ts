@@ -74,11 +74,11 @@ describe("onboarding requests as findings", () => {
     assert.equal(
       f.summary,
       "Create a Google account for P0042 Jordan Lee, then type the address " +
-        "into their RHR Email on the lifecycle sheet."
+        "into their Official Email on the lifecycle sheet's People tab."
     );
   });
 
-  it("names the RHR Email the account is to be created at", () => {
+  it("names the Official Email the account is to be created at", () => {
     const f = onboardingFinding({
       kind: "google_account",
       personId: "P0073",
@@ -89,12 +89,12 @@ describe("onboarding requests as findings", () => {
     assert.equal(
       f.summary,
       "Create a Google account for P0073 Alexa Mentor at alexa@rhr.example, " +
-        "the RHR Email on the lifecycle sheet. If that address is a typo, " +
+        "the Official Email on the lifecycle sheet. If that address is a typo, " +
         "fix the sheet instead."
     );
   });
 
-  it("keeps a student's School Email out of the summary", () => {
+  it("keeps a student's Official Email out of the summary", () => {
     const f = onboardingFinding(invite);
     assert.doesNotMatch(f.summary, /@/);
     assert.equal(
@@ -146,7 +146,7 @@ describe("onboarding requests as findings", () => {
     );
   });
 
-  it("names each RHR Email problem, and the primary address for an alias", () => {
+  it("names each Official Email problem, and the primary address for an alias", () => {
     const f = onboardingFinding({
       kind: "rhr_email",
       personId: "P0043",

@@ -48,10 +48,10 @@ export type HeldReason =
   /** An address that is nobody's on the sheet. */
   | "not_on_sheet"
   /**
-   * Someone's address, but not the one they are added by — a student's
-   * school address after they graduate to a personal one is `role_gone`; this
-   * is a second address of someone who still belongs, like a student's
-   * personal inbox.
+   * Someone's address, but not one they are added by, though they still
+   * belong: a mentor's Official Email that is not on the team's domain. (A
+   * student's school address after they graduate to a personal one is
+   * `role_gone`.)
    */
   | "other_address"
   /** A parent no Active student lists any more. */
@@ -153,17 +153,13 @@ export function planGoogleGroups(args: {
     }
   }
 
-  // Whose each address is: the one they are added by, and their School and
-  // RHR addresses, so a graduate's school address is still known as theirs.
+  // Whose each address is: the one they are added by, and their Official
+  // Email, so a graduate's school address is still known as theirs.
   // A student's personal address is deliberately not here: it is never how
   // anyone is added, so finding it in a group is never "theirs, keep it".
   const owner = new Map<string, SheetPerson>();
   for (const p of people) {
-    for (const a of [
-      groupAddress(p),
-      p.student?.schoolEmail ?? null,
-      p.mentor?.rhrEmail ?? null,
-    ]) {
+    for (const a of [groupAddress(p), p.officialEmail]) {
       if (a && !owner.has(addressKey(a))) owner.set(addressKey(a), p);
     }
   }

@@ -22,8 +22,7 @@ import type { SheetPerson } from "../src/domain/lifecycle/sheet.js";
 type Extra = {
   status?: SheetPerson["status"];
   roles?: SheetPerson["roles"];
-  rhrEmail?: string | null;
-  schoolEmail?: string | null;
+  officialEmail?: string | null;
   slackUserId?: string | null;
   coriExpiry?: string | null;
   parentEmails?: string[];
@@ -35,14 +34,18 @@ function mentor(personId: string, extra: Extra = {}): SheetPerson {
     personId,
     name: `Mentor ${personId}`,
     shortName: null,
+    row: 2,
+    officialEmail:
+      extra.officialEmail === undefined
+        ? `${id}@rhr.example`
+        : extra.officialEmail,
+    offDomain: false,
+    slackUserId: extra.slackUserId ?? null,
     personalEmail: `${id}@personal.example`,
     status: extra.status ?? "active",
     roles: extra.roles ?? ["Mentor"],
     mentor: {
       row: 2,
-      rhrEmail:
-        extra.rhrEmail === undefined ? `${id}@rhr.example` : extra.rhrEmail,
-      slackUserId: extra.slackUserId ?? null,
       yptExpiry: "2027-08-01",
       screeningExpiry: "2028-06-01",
       coriExpiry:
@@ -65,6 +68,13 @@ function student(personId: string, extra: Extra = {}): SheetPerson {
     personId,
     name: `Student ${personId}`,
     shortName: null,
+    row: 2,
+    officialEmail:
+      extra.officialEmail === undefined
+        ? `${id}@school.example`
+        : extra.officialEmail,
+    offDomain: false,
+    slackUserId: extra.slackUserId ?? null,
     personalEmail: `${id}@personal.example`,
     status: extra.status ?? "active",
     roles: extra.roles ?? ["Student"],
@@ -72,11 +82,6 @@ function student(personId: string, extra: Extra = {}): SheetPerson {
     student: {
       graduationYear: null,
       row: 2,
-      schoolEmail:
-        extra.schoolEmail === undefined
-          ? `${id}@school.example`
-          : extra.schoolEmail,
-      slackUserId: extra.slackUserId ?? null,
       lead: false,
       slackConsentExpiry: "2027-08-01",
     },
@@ -90,6 +95,10 @@ function volunteer(personId: string, extra: Extra = {}): SheetPerson {
     personId,
     name: `Volunteer ${personId}`,
     shortName: null,
+    row: 2,
+    officialEmail: "p0004@school.example",
+    offDomain: false,
+    slackUserId: null,
     personalEmail: `${personId.toLowerCase()}@personal.example`,
     status: extra.status ?? "active",
     roles: extra.roles ?? ["Volunteer"],
@@ -274,7 +283,10 @@ describe("offboarding: Google accounts", () => {
   it("compares addresses lower-cased", () => {
     const p = plan({
       people: [
-        mentor("P0001", { status: "inactive", rhrEmail: "Pat@RHR.example" }),
+        mentor("P0001", {
+          status: "inactive",
+          officialEmail: "Pat@RHR.example",
+        }),
       ],
       directory: [account("pat@rhr.example")],
     });
@@ -282,12 +294,15 @@ describe("offboarding: Google accounts", () => {
   });
 
   it("never suspends an address an Active mentor still uses", () => {
-    // Two rows with one RHR Email is a sheet problem, not a reason to lock
+    // Two rows with one Official Email is a sheet problem, not a reason to lock
     // out the person who is using it.
     const p = plan({
       people: [
-        mentor("P0001", { status: "inactive", rhrEmail: "shared@rhr.example" }),
-        mentor("P0002", { rhrEmail: "shared@rhr.example" }),
+        mentor("P0001", {
+          status: "inactive",
+          officialEmail: "shared@rhr.example",
+        }),
+        mentor("P0002", { officialEmail: "shared@rhr.example" }),
       ],
       directory: [account("shared@rhr.example")],
     });
@@ -357,16 +372,17 @@ describe("offboarding: Slack accounts", () => {
     assert.deepEqual(p.leavers, []);
   });
 
-  it("a former student now an Active mentor keeps the Slack account under their School Email", () => {
-    // The School Email is left behind, but the Slack account it matches is
-    // the one they use: someone who belongs in Slack is never asked about.
+  it("a former student now an Active mentor keeps the Slack account under their school address", () => {
+    // Their Slack User ID is on their row: someone who belongs in Slack is
+    // never asked about, whatever address the account has. The school address
+    // is no longer known as theirs once Official Email is their RHR one, which
+    // is why the sheet's "New mentor" steps take it out of groups first; here
+    // it is a warning, never a removal.
     const former: SheetPerson = {
-      ...mentor("P0004"),
+      ...mentor("P0004", { slackUserId: "U4" }),
       student: {
         graduationYear: null,
         row: 3,
-        schoolEmail: "p0004@school.example",
-        slackUserId: null,
         lead: false,
         slackConsentExpiry: null,
       },
@@ -376,9 +392,15 @@ describe("offboarding: Slack accounts", () => {
       slackAccounts: [slack("U4", "p0004@school.example")],
       groups: [group("grp-orders", [["p0004@school.example"]])],
     });
+    assert.deepEqual(p.leavers, []);
     assert.deepEqual(
-      p.leavers.map((l) => [l.slack, l.groups.map((g) => g.address)]),
-      [[null, ["p0004@school.example"]]]
+      planUnaccounted({
+        people: [former],
+        roster: [],
+        directory: null,
+        groups: [group("grp-orders", [["p0004@school.example"]])],
+      }).outsiders.map((o) => o.address),
+      ["p0004@school.example"]
     );
   });
 });
@@ -409,7 +431,7 @@ describe("offboarding: groups the sheet does not compute", () => {
     );
   });
 
-  it("a graduate now Active Alumni leaves their School Email behind and keeps their Personal Email", () => {
+  it("a graduate now Active Alumni leaves their Official Email behind and keeps their Personal Email", () => {
     const p = plan({
       people: [student("P0002", { roles: ["Alumni"] })],
       groups: [
@@ -439,8 +461,8 @@ describe("offboarding: groups the sheet does not compute", () => {
   it("never looks for a mentor's or a student's Personal Email", () => {
     const p = plan({
       people: [
-        mentor("P0001", { status: "inactive", rhrEmail: null }),
-        student("P0002", { status: "inactive", schoolEmail: null }),
+        mentor("P0001", { status: "inactive", officialEmail: null }),
+        student("P0002", { status: "inactive", officialEmail: null }),
       ],
       groups: [
         group("grp-orders", [
@@ -544,12 +566,12 @@ describe("what nobody on the sheet accounts for", () => {
     return planUnaccounted({ roster: [], directory: [], groups: [], ...args });
   }
 
-  it("lists active Google accounts no RHR Email reaches, and counts suspended ones", () => {
+  it("lists active Google accounts no Official Email reaches, and counts suspended ones", () => {
     const u = unaccounted({
       people: [
         mentor("P0001"),
         mentor("P0002", { status: "inactive" }),
-        mentor("P0003", { rhrEmail: "alias@rhr.example" }),
+        mentor("P0003", { officialEmail: "alias@rhr.example" }),
       ],
       roster: [
         {

@@ -193,7 +193,7 @@ describe("the onboarding dry run", () => {
     assert.match(text, /dry run: nothing posted/);
     assert.match(
       text,
-      /Google accounts to create \(Active mentors with no account yet\): 2\n {2}P0042 Jordan L\. \(Mentor\): no RHR Email on the sheet yet\n {2}P0073 Alexa M\. \(Mentor\): at the RHR Email on the sheet/
+      /Google accounts to create \(Active mentors with no account yet\): 2\n {2}P0042 Jordan L\. \(Mentor\): no RHR address in Official Email yet\n {2}P0073 Alexa M\. \(Mentor\): at the Official Email on the sheet/
     );
     assert.match(text, /suspended or an alias: 1 \(checked against 45/);
     assert.match(
@@ -237,14 +237,14 @@ describe("the onboarding dry run", () => {
     );
   });
 
-  it("says RHR Emails were not checked, and why, when Google refused", () => {
+  it("says Official Emails were not checked, and why, when Google refused", () => {
     const text = report({
       plan: { ...PLAN, requests: [], directoryChecked: false },
       directory: { error: "Google refused to list user accounts." },
     });
     assert.match(
       text,
-      /RHR Emails: NOT checked against Google, so accounts still to create at a filled-in address are not listed\. .*\n {2}Google refused to list/
+      /Mentors' Official Emails: NOT checked against Google, so accounts still to create at a filled-in address are not listed\. .*\n {2}Google refused to list/
     );
   });
 });

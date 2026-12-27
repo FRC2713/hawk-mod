@@ -167,7 +167,7 @@ describe("Restore, on a suspended account's onboarding request", () => {
 });
 
 describe("warnings for what nobody accounts for", () => {
-  it("a Google account no RHR Email reaches, named in full", () => {
+  it("a Google account no Official Email reaches, named in full", () => {
     const f = unknownGoogleAccountFinding({
       account: "calendar@rhr.example",
       admin: false,
@@ -176,7 +176,7 @@ describe("warnings for what nobody accounts for", () => {
     assert.equal(
       f.summary,
       "An active Google account the lifecycle sheet does not account for: " +
-        "calendar@rhr.example. No one's RHR Email is this account. If it is a " +
+        "calendar@rhr.example. No one's Official Email is this account. If it is a " +
         "mentor's, put it on their row; if it is a shared account, " +
         "acknowledge this. Nothing was changed."
     );

@@ -37,6 +37,10 @@ function student(personId: string, lead = false): SheetPerson {
     personId,
     name: `Student ${personId}`,
     shortName: "Student P.",
+    row: 2,
+    officialEmail: `${personId.toLowerCase()}@school.example`,
+    offDomain: false,
+    slackUserId: null,
     personalEmail: null,
     status: "active",
     roles: ["Student"],
@@ -44,8 +48,6 @@ function student(personId: string, lead = false): SheetPerson {
     student: {
       graduationYear: null,
       row: 2,
-      schoolEmail: `${personId.toLowerCase()}@school.example`,
-      slackUserId: null,
       lead,
       // Current, so a student joins the student groups (#86).
       slackConsentExpiry: "2027-08-01",

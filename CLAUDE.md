@@ -287,7 +287,13 @@ values and display names are whatever their owner typed.
 **The lifecycle sheet is the source of people** (the scope and build order
 are `docs/lifecycle-sync.md`, the sheet's schema is `docs/lifecycle-sheet.md`).
 The sheet declares, the roster monitors, and — from step 5 — the Slack user
-groups mirror it. hawk-mod writes back only Slack User IDs. `google/sheets.ts`
+groups mirror it. hawk-mod writes back only Slack User IDs, to
+`People`. A mentor's or student's one address is `People.Official Email`
+(#100): a mentor's off the team's domain is reported and never used to add or
+invite them (`groupAddress`), a student's off the school's is reported and
+still works. The old address and Slack ID columns on the details tabs are read
+only to report where they disagree with `People`; dropping them from
+`SHEET_TABS` is the second deploy, before anyone deletes them from the sheet. `google/sheets.ts`
 reads the header rows, then requests **only** the columns `SHEET_TABS` in
 `domain/lifecycle/schema.ts` names, so addresses, birthdays and medical notes
 never leave Google. A renamed tab or header refuses the read rather than being
@@ -351,9 +357,9 @@ and turned back on by the Apply that next adds someone.
 Google's user accounts (as `hawk-mod@`, read-only, in a client of its own)
 and asks for what only a person can do: a Google account for an Active
 mentor with none (Super Admins create them; the agreed address goes on the
-sheet first), an RHR Email that is suspended or an alias, and a Slack invite
+sheet first), an Official Email that is suspended or an alias, and a Slack invite
 once someone is ready — a mentor with CORI current, a student with Slack
-Consent current — by RHR or School Email, never a personal one. Each is one
+Consent current — by Official Email, never a personal one. Each is one
 `onboarding_*` finding per person, posted to `onboarding-channel` with an
 **I'm on it** button, and closed by the run once the sheet or Slack shows it
 done. The invite address is a line on the posted request alone, never in the
@@ -365,8 +371,8 @@ get one welcome DM on joining and one reminder a week later
 
 **Offboarding suspends, removes and reminds — each on a click** (step 7,
 capability I). The pure planner (`domain/lifecycle/offboarding.ts`) decides
-leaving **per address**: an RHR Email is theirs while they are an Active
-Mentor, a School Email while an Active Student, a Personal Email
+leaving **per address**: an Official Email is theirs while they are an Active
+Mentor or an Active Student, a Personal Email
 (volunteers, alumni) while Active; any other address on their row is left
 behind, and an address anyone Active still uses (a parent's included) never
 is. A lapsed CORI is not leaving. The hourly `offboardingCheck` raises one
@@ -379,7 +385,7 @@ step 6's "suspended account" request. Remove from groups reaches every group
 in the Workspace, not just the nine the sheet computes (`leaversInOtherGroups`
 in `lifecycle/run.ts`), owners and managers included. An address the sheet
 does not have in one of those other groups (`group_outsider`), and an active
-Google account no RHR Email reaches (`google_account_unknown`), are warnings,
+Google account no Official Email reaches (`google_account_unknown`), are warnings,
 never removals. Every close waits for a successful read of what it depends
 on. Gmail addresses are compared as Gmail does (`addressKey`: no dots,
 `+tags` or `googlemail`) — only to compare; Google is always sent the

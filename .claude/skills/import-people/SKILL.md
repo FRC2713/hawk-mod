@@ -49,14 +49,22 @@ which rows each kind of person gets. This skill is the safety wrapper around
   "yes" answers into forward-dated expiries. That is the mistake this rule
   exists for: hawk-mod trusts a mentor's CORI date to grant access, and all
   three screening dates to count them as a screened adult.
-- **Students are reached by School Email only.** A student's personal address
+- **Students are reached by Official Email only**, which for a student is their
+  school address (`People`: Official Email). A student's personal address
   goes in `People: Personal Email`, which hawk-mod uses for matching only. An
   address that belongs to a guardian goes on the guardian's
   `Emergency_Contacts` row and nowhere on the student's. A student with no
-  School Email is still imported, with that cell blank. hawk-mod then lists
-  "Student with no School Email" as a sheet problem, which is the prompt for
+  school address is still imported, with that cell blank. hawk-mod then lists
+  "Student with no Official Email" as a sheet problem, which is the prompt for
   the operator to find the address and add it by hand. Until then the student
   joins no group and gets no Slack invite.
+- **A mentor's Official Email is their RHR address, never a personal one.** With
+  no RHR address yet, it stays blank. For a former student becoming a mentor,
+  the operator takes the school address out of every group before Official
+  Email changes (`docs/lifecycle-sheet.md` §4, _New mentor_).
+- **The old columns stay as they are.** `RHR Email`, `School Email` and the
+  details tabs' `Slack User ID` are no longer used. Leave them blank on every
+  new row, and never fill one.
 - **Personal data stays in chat and the scratchpad.** Everything read from the
   sheet or from a source (names, addresses, phone numbers, answers) appears
   only in this conversation and in temporary files in the session scratchpad,
@@ -136,7 +144,7 @@ recorded, and the read is complete with matching headers.
    several imports, each through every gate.
 4. **Match every incoming person** against the read. Search `People` by every
    name form (legal, preferred, last name alone) and by every email the source
-   gives. Compare each one against Personal Email, School Email, RHR Email
+   gives. Compare each one against Personal Email, Official Email
    **and** `Emergency_Contacts.Email`: a parent who is now a mentor is already
    listed as a contact. Compare emails by `addressKey`
    (`src/domain/lifecycle/address.ts`): Gmail ignores dots and `+tags`.
@@ -162,7 +170,7 @@ recorded, and the read is complete with matching headers.
      each one.
    - **Set aside:** each person or field left out, and why.
    - **Expected sheet problems:** each one the import will add, such as
-     "Student with no School Email", by Person ID.
+     "Student with no Official Email", by Person ID.
    - **Dates to get:** the person, the column, and what the source said.
    - **Values to add** to `Reference_Lists`.
    - **Differences** on existing people, numbered so the operator can answer
@@ -315,19 +323,19 @@ reads.
 - `plan`: the same people and role counts. Group sizes move only as the
   approved table said they would (each appended guardian adds one to
   `grp-parents`). The sheet problems are the baseline, minus any the pass
-  resolves ("Student with no School Email" once it's filled), plus the
+  resolves ("Student with no Official Email" once it's filled), plus the
   expected ones.
 - `roster`: no creates. Only the updates the pass implies. The roster's name
   is the Preferred First Name (the Legal First Name when that's blank) plus
   the Legal Last Name, so filling a legal first name under an existing
   preferred one changes nothing there.
 - `groups` and `slack-groups`: only the joins the approved table implies, on
-  top of the joins already pending in the baseline. A filled School Email
+  top of the joins already pending in the baseline. A filled Official Email
   adds that student, and an appended guardian joins `grp-parents`. **This is
   the check on every guardian address.** A pending join that was in the
   baseline is not this import's, but put it on the follow-up list.
 - `onboarding`: only the requests the approved table implies, such as a
-  Slack invite for a student whose School Email was just filled.
+  Slack invite for a student whose Official Email was just filled.
 - `offboarding`: none of them appears.
 
 **If anything is unexpected, at any stage:** before the next :20 run, the

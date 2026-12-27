@@ -12,13 +12,13 @@ import type { SheetPerson } from "../src/domain/lifecycle/sheet.js";
  * Step 6 (capability H): the requests hawk-mod posts so that someone the
  * sheet declares gets into Google and Slack. Readiness is per role — a
  * mentor's CORI, a student's Slack Consent — and a student is only ever
- * invited by School Email.
+ * invited by Official Email.
  */
 
 const AS_OF = "2026-09-29";
 
 type MentorExtra = {
-  rhrEmail?: string | null;
+  officialEmail?: string | null;
   coriExpiry?: string | null;
   slackUserId?: string | null;
   noDetails?: boolean;
@@ -30,6 +30,13 @@ function mentor(personId: string, extra: MentorExtra = {}): SheetPerson {
     personId,
     name: `Mentor ${personId}`,
     shortName: null,
+    row: 2,
+    officialEmail:
+      extra.officialEmail === undefined
+        ? `${personId.toLowerCase()}@rhr.example`
+        : extra.officialEmail,
+    offDomain: false,
+    slackUserId: extra.slackUserId ?? null,
     personalEmail: `${personId.toLowerCase()}@personal.example`,
     status: extra.status ?? "active",
     roles: ["Mentor"],
@@ -37,11 +44,6 @@ function mentor(personId: string, extra: MentorExtra = {}): SheetPerson {
       ? null
       : {
           row: 2,
-          rhrEmail:
-            extra.rhrEmail === undefined
-              ? `${personId.toLowerCase()}@rhr.example`
-              : extra.rhrEmail,
-          slackUserId: extra.slackUserId ?? null,
           yptExpiry: "2027-08-01",
           screeningExpiry: "2028-06-01",
           coriExpiry:
@@ -59,7 +61,7 @@ function mentor(personId: string, extra: MentorExtra = {}): SheetPerson {
 }
 
 type StudentExtra = {
-  schoolEmail?: string | null;
+  officialEmail?: string | null;
   consent?: string | null;
   slackUserId?: string | null;
   roles?: SheetPerson["roles"];
@@ -70,6 +72,13 @@ function student(personId: string, extra: StudentExtra = {}): SheetPerson {
     personId,
     name: `Student ${personId}`,
     shortName: null,
+    row: 2,
+    officialEmail:
+      extra.officialEmail === undefined
+        ? `${personId.toLowerCase()}@school.example`
+        : extra.officialEmail,
+    offDomain: false,
+    slackUserId: extra.slackUserId ?? null,
     personalEmail: `${personId.toLowerCase()}@personal.example`,
     status: "active",
     roles: extra.roles ?? ["Student"],
@@ -77,11 +86,6 @@ function student(personId: string, extra: StudentExtra = {}): SheetPerson {
     student: {
       graduationYear: null,
       row: 2,
-      schoolEmail:
-        extra.schoolEmail === undefined
-          ? `${personId.toLowerCase()}@school.example`
-          : extra.schoolEmail,
-      slackUserId: extra.slackUserId ?? null,
       lead: false,
       slackConsentExpiry:
         extra.consent === undefined ? "2027-08-01" : extra.consent,
@@ -91,10 +95,10 @@ function student(personId: string, extra: StudentExtra = {}): SheetPerson {
   };
 }
 
-/** Every mentor's RHR Email is a live Google account unless a test says not. */
+/** Every mentor's Official Email is a live Google account unless a test says not. */
 function directoryFor(people: SheetPerson[]): DirectoryAccount[] {
   return people
-    .map((p) => p.mentor?.rhrEmail)
+    .map((p) => (p.mentor ? p.officialEmail : null))
     .filter((e): e is string => Boolean(e))
     .map((primaryEmail) => ({ primaryEmail, aliases: [], suspended: false }));
 }
@@ -119,8 +123,8 @@ const gone = (id: string, email: string | null): OnboardingSlackAccount => ({
 });
 
 describe("Google account requests", () => {
-  it("asks for an account for an Active mentor with no RHR Email", () => {
-    const { requests } = plan([mentor("P0042", { rhrEmail: null })]);
+  it("asks for an account for an Active mentor with no Official Email", () => {
+    const { requests } = plan([mentor("P0042", { officialEmail: null })]);
     assert.deepEqual(requests, [
       {
         kind: "google_account",
@@ -141,7 +145,7 @@ describe("Google account requests", () => {
 
   it("does not wait for CORI", () => {
     const { requests } = plan([
-      mentor("P0042", { rhrEmail: null, coriExpiry: null }),
+      mentor("P0042", { officialEmail: null, coriExpiry: null }),
     ]);
     assert.deepEqual(
       requests.map((r) => r.kind),
@@ -151,14 +155,14 @@ describe("Google account requests", () => {
 
   it("names nobody who is Inactive, or whose status is blank", () => {
     const { requests, notReady } = plan([
-      mentor("P0042", { rhrEmail: null, status: "inactive" }),
-      mentor("P0043", { rhrEmail: null, status: "unknown" }),
+      mentor("P0042", { officialEmail: null, status: "inactive" }),
+      mentor("P0043", { officialEmail: null, status: "unknown" }),
     ]);
     assert.deepEqual(requests, []);
     assert.deepEqual(notReady, []);
   });
 
-  it("is done once the RHR Email is filled in", () => {
+  it("is done once the Official Email is filled in", () => {
     const { requests } = plan(
       [mentor("P0042")],
       [live("U1", "p0042@rhr.example")]
@@ -167,12 +171,12 @@ describe("Google account requests", () => {
   });
 
   it("carries no address when the sheet has none", () => {
-    const [r] = plan([mentor("P0042", { rhrEmail: null })]).requests;
+    const [r] = plan([mentor("P0042", { officialEmail: null })]).requests;
     assert.doesNotMatch(JSON.stringify(r), /@/);
   });
 });
 
-describe("the RHR Email directory check", () => {
+describe("the Official Email directory check", () => {
   const dir = (a: Partial<DirectoryAccount> & { primaryEmail: string }) => ({
     aliases: [],
     suspended: false,
@@ -220,7 +224,7 @@ describe("the RHR Email directory check", () => {
     );
   });
 
-  it("asks for the account at the RHR Email the sheet already has (P0073)", () => {
+  it("asks for the account at the Official Email the sheet already has (P0073)", () => {
     // The agreed address goes on the sheet first; the account comes after.
     const { requests } = plan(
       [mentor("P0073")],
@@ -237,7 +241,7 @@ describe("the RHR Email directory check", () => {
     ]);
   });
 
-  it("raises an RHR Email request for a suspended account", () => {
+  it("raises an Official Email request for a suspended account", () => {
     const people = [mentor("P0042")];
     const { requests } = plan(
       people,
@@ -274,7 +278,7 @@ describe("the RHR Email directory check", () => {
 });
 
 describe("Slack invites for mentors", () => {
-  it("invites a mentor with CORI current by their RHR Email", () => {
+  it("invites a mentor with CORI current by their Official Email", () => {
     const { requests } = plan([mentor("P0042")]);
     assert.deepEqual(requests, [
       {
@@ -318,7 +322,21 @@ describe("Slack invites for mentors", () => {
     ]);
   });
 
-  it("does not invite a mentor whose RHR Email is an alias", () => {
+  it("never invites a mentor by an address off the team's domain", () => {
+    // Asks for an RHR account instead, and does not name the personal address
+    // as the one to create. Google unread, so nothing else would stop it.
+    const m = {
+      ...mentor("P0042", { officialEmail: "jordan@home.example" }),
+      offDomain: true,
+    };
+    const { requests } = plan([m], [], null);
+    assert.deepEqual(
+      requests.map((r) => [r.kind, r.kind === "google_account" && r.address]),
+      [["google_account", null]]
+    );
+  });
+
+  it("does not invite a mentor whose Official Email is an alias", () => {
     const { requests, notReady } = plan(
       [mentor("P0042")],
       [],
@@ -334,10 +352,13 @@ describe("Slack invites for mentors", () => {
       requests.map((r) => r.kind),
       ["rhr_email"]
     );
-    assert.equal(notReady[0]?.reason, "their RHR Email needs fixing first");
+    assert.equal(
+      notReady[0]?.reason,
+      "their Official Email needs fixing first"
+    );
   });
 
-  it("leaves out a mentor already in Slack under their RHR Email", () => {
+  it("leaves out a mentor already in Slack under their Official Email", () => {
     assert.deepEqual(
       plan([mentor("P0042")], [live("U1", "P0042@rhr.example")]).requests,
       []
@@ -383,7 +404,7 @@ describe("Slack invites for mentors", () => {
 });
 
 describe("Slack invites for students", () => {
-  it("invites a student with Slack Consent current by their School Email", () => {
+  it("invites a student with Slack Consent current by their Official Email", () => {
     assert.deepEqual(plan([student("P0101")]).requests, [
       {
         kind: "slack_invite",
@@ -417,14 +438,14 @@ describe("Slack invites for students", () => {
 
   it("never invites a student by personal email", () => {
     const { requests, notReady } = plan([
-      student("P0101", { schoolEmail: null }),
+      student("P0101", { officialEmail: null }),
     ]);
     assert.deepEqual(requests, []);
     assert.deepEqual(notReady, [
       {
         personId: "P0101",
         role: "student",
-        reason: "no School Email on the sheet",
+        reason: "no Official Email on the sheet",
       },
     ]);
   });
@@ -482,7 +503,7 @@ describe("the whole plan", () => {
   it("is in Person ID order", () => {
     const { requests } = plan([
       student("P0103"),
-      mentor("P0042", { rhrEmail: null }),
+      mentor("P0042", { officialEmail: null }),
       student("P0101"),
     ]);
     assert.deepEqual(
@@ -494,9 +515,9 @@ describe("the whole plan", () => {
   it("never carries anyone's personal address", () => {
     const people = [
       mentor("P0042"),
-      mentor("P0043", { rhrEmail: null }),
+      mentor("P0043", { officialEmail: null }),
       student("P0101"),
-      student("P0102", { schoolEmail: null }),
+      student("P0102", { officialEmail: null }),
     ];
     const text = JSON.stringify(plan(people, [], []));
     assert.doesNotMatch(text, /personal\.example/);
