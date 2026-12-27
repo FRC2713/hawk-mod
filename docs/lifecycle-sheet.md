@@ -22,7 +22,7 @@ sheet for their own copy of hawk-mod. It describes the sheet **as built**.
 
 ## 1. Purpose
 
-The sheet is the **single source of truth** for every human involved with the robotics program: mentors, volunteers, students, and alumni. A sync script/app (hawk-mod) reads and writes this data to keep three systems aligned with it:
+The sheet is the **single source of truth** for every human involved with the robotics program: mentors, volunteers, students, and alumni. It also lists the Google accounts that belong to the team and not to one person (functional accounts). A sync script/app (hawk-mod) reads and writes this data to keep three systems aligned with it:
 
 1. **Slack** membership and Slack User ID linkage
 2. **Google Groups** membership (computed groups like `grp-all-team`, `grp-ra`, etc.)
@@ -36,6 +36,7 @@ The `_Instructions` tab inside the sheet is a living quick-reference for anyone 
 
 - **`Person ID` is the only key.** Every tab except `Reference_Lists` and `_Instructions` links back to a human via `Person ID`. Format: `P####` — a 4-digit, zero-padded integer (e.g. `P0001`, `P0042`).
 - **One row per human, ever, in `People`.** Nobody gets a second `Person ID`. Before adding a new person, search `People` by name/email first. hawk-mod lists two `Person ID`s that share a School Email or RHR Email as a sheet problem, by Person ID and row. That is how a second `Person ID` for the same person usually shows. (Personal Email is not compared, since siblings can share a family address.)
+- **The one kind of `People` row that is not a human is a functional account**: a Google account that belongs to the team and not to one person, such as a shared calendar, an inbox several people use, or an account only software uses. It gets its own `Person ID` and the role `Functional Account`, so that the sheet accounts for every Google account the team has. It never shares a row with a person: a row that is a Functional Account and also holds another role is listed as a sheet problem, and the other role keeps working as if it were alone. See "New functional account" in Section 4.
 - **Next Person ID** = `MAX(existing values in People!A2:A) + 1`. IDs are never reused or reassigned, even after someone is removed from the program.
 - **Roles are rows, not columns.** A person's role(s) — `Mentor` / `Volunteer` / `Alumni` / `Student` — live in `People_Roles` as one row per role held. A person can hold more than one role at once (e.g. a former Student who becomes an Alumni and later a Mentor keeps all three role rows). There is no separate "Mentors" tab — mentor-specific fields live in `Mentor_Details`, keyed by `Person ID`.
 - **Role-specific fields live in extension tabs**, keyed by `Person ID`: `Mentor_Details`, `Mentor_Admin_Roles`, `Student_Details`, `Student_Surveys`, `Student_Survey_Concepts`, `Alumni_Details`. Only add a row for someone who actually holds that role.
@@ -74,7 +75,7 @@ Legend: **PK** = uses `Person ID` as its linking key. **Dropdown** = validated a
 
 Not data — a single column of plain-text paragraphs (one per row) explaining the rules above and giving step-by-step "how to add a new X" procedures. Meant to be read by both humans and AI agents editing the sheet directly. Kept in sync with this document's Section 2 and Section 5.
 
-### `People` (PK: `Person ID`, one row per human, ever)
+### `People` (PK: `Person ID`, one row per human or functional account, ever)
 
 | Column                         | Notes                                                                                                                                                                   |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -109,10 +110,10 @@ Emergency contact info is intentionally **not** on this tab — see `Emergency_C
 
 ### `People_Roles` (PK: `Person ID`, one row per role held)
 
-| Column    | Notes                                                                      |
-| --------- | -------------------------------------------------------------------------- |
-| Person ID |                                                                            |
-| Role      | Dropdown (`Reference_Lists!A`): `Mentor`, `Volunteer`, `Alumni`, `Student` |
+| Column    | Notes                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| Person ID |                                                                                                  |
+| Role      | Dropdown (`Reference_Lists!A`): `Mentor`, `Volunteer`, `Alumni`, `Student`, `Functional Account` |
 
 A person can have multiple rows (multiple roles). Roles are additive/historical — gaining a new role (e.g. Student → Alumni) does not remove the old role row.
 
@@ -239,7 +240,7 @@ One column per dropdown, values top-to-bottom. This is the **only** place free-t
 
 | Column                       | Backs                                                         | Values                                                                                                                                                                                                   |
 | ---------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A — Roles                    | `People_Roles.Role`                                           | Mentor, Volunteer, Alumni, Student                                                                                                                                                                       |
+| A — Roles                    | `People_Roles.Role`                                           | Mentor, Volunteer, Alumni, Student, Functional Account                                                                                                                                                   |
 | B — Admin Roles              | `Mentor_Admin_Roles.Admin Role`                               | Groups Admin, Help Desk Admin                                                                                                                                                                            |
 | C — Relationship             | `Emergency_Contacts.Relationship`                             | Parent/Guardian, Grandparent, Spouse, Sibling, Friend, Other, Step-parent                                                                                                                                |
 | D — Active/Inactive          | `People.Active/Inactive`                                      | Active, Inactive                                                                                                                                                                                         |
@@ -286,6 +287,16 @@ One column per dropdown, values top-to-bottom. This is the **only** place free-t
 1. This is usually an existing Student whose role is changing, not a new person — check `People_Roles` for their Student row first.
 2. Add a new `People_Roles` row: `Role = Alumni`. Keep their existing Student role row too — roles are additive/historical, not overwritten.
 3. Add an `Alumni_Details` row: `College` + `Expected Graduation Date`.
+
+### New functional account
+
+For a Google account that belongs to the team and not to one person. A mentor's own account is never one: it goes on their row as `RHR Email`.
+
+1. Check `People` first: the account may already have a row.
+2. Generate the next `Person ID` and add a `People` row. Put the account's name in the name columns (such as `Team` and `Calendar`) and its address in `Personal Email`. Set `Active/Inactive = Active` and `Status Changed Date = today`. Leave everything else blank.
+3. Add a `People_Roles` row: `Role = Functional Account`, and no other role.
+
+hawk-mod then stops warning that the sheet does not account for that Google account. It gives the row no monitoring, no group and no invite. It warns if the account holds a Google admin role. When the account is no longer needed, set the row to Inactive, and hawk-mod offers to suspend the account.
 
 If a situation isn't covered by these rules, ask the sheet's owner before guessing.
 

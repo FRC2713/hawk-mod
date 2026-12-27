@@ -9,12 +9,17 @@ import type { Header, SheetData, SheetRow, SheetTab } from "./schema.js";
  * Vocabulary is the sheet's, not the roster's: `Mentor` here is a sheet role,
  * and becomes a roster `adult` only in the roster sync. Volunteers and alumni
  * are people here and nowhere in hawk-mod's roster — they are not in Slack.
+ *
+ * A `Functional Account` is not a person at all: it is a Google account that
+ * belongs to the team, used by several people or only by software (#95). It
+ * has a row so that the sheet accounts for it, and is never on the roster.
  */
 export const SHEET_ROLES = [
   "Mentor",
   "Volunteer",
   "Alumni",
   "Student",
+  "Functional Account",
 ] as const;
 export type SheetRole = (typeof SHEET_ROLES)[number];
 
@@ -711,6 +716,19 @@ export function parseSheet(data: SheetData): ParsedSheet {
     if (isStudent && isMentor) {
       problems.add("People_Roles", 0, p.personId, "both Student and Mentor");
     }
+    // A functional account is not a person, so no other role fits it. Only
+    // reported: the other role keeps working exactly as it would alone, so a
+    // stray Functional Account row can never end or prevent monitoring.
+    if (p.roles.includes("Functional Account") && p.roles.length > 1) {
+      const others = p.roles.filter((r) => r !== "Functional Account");
+      problems.add(
+        "People_Roles",
+        0,
+        p.personId,
+        `both Functional Account and ${others.join(" and ")}; a functional ` +
+          "account is not a person"
+      );
+    }
     if (p.adminRoles.length && !isMentor) {
       problems.add(
         "Mentor_Admin_Roles",
@@ -743,7 +761,8 @@ export function parseSheet(data: SheetData): ParsedSheet {
  * mentor who is an alum: one address per person, and it is the RHR one.)
  *
  * Volunteers and alumni are added by their personal address, which is the only
- * one they have.
+ * one they have. A Functional Account's address is in the same column, but the
+ * sheet puts it in no group.
  */
 export function groupAddress(p: SheetPerson): string | null {
   if (p.roles.includes("Student")) return p.student?.schoolEmail ?? null;

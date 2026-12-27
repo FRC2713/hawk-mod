@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import { GOOGLE_GROUP_IDS } from "../src/domain/lifecycle/groups.js";
 import type { OnboardingSlackAccount } from "../src/domain/lifecycle/onboarding.js";
 import {
+  functionalAccounts,
+  functionalAdmins,
   planOffboarding,
   planUnaccounted,
   type DomainGroup,
@@ -97,6 +99,15 @@ function volunteer(personId: string, extra: Extra = {}): SheetPerson {
     student: null,
     adminRoles: [],
     parentEmails: [],
+  };
+}
+
+/** A Google account the team owns, on the sheet as a Functional Account (#95). */
+function functional(personId: string, extra: Extra = {}): SheetPerson {
+  return {
+    ...volunteer(personId, { roles: ["Functional Account"], ...extra }),
+    name: `Account ${personId}`,
+    personalEmail: `${personId.toLowerCase()}@rhr.example`,
   };
 }
 
@@ -642,5 +653,139 @@ describe("what nobody on the sheet accounts for", () => {
       groups: null,
     });
     assert.deepEqual(u, { accounts: [], suspended: 0, outsiders: [] });
+  });
+});
+
+describe("Functional Accounts (#95)", () => {
+  const SELF = "hawk-mod@rhr.example";
+  const warned = (
+    people: SheetPerson[],
+    directory: OffboardingAccount[] | null
+  ) => functionalAdmins(functionalAccounts(people, directory), SELF);
+
+  it("an Active one is accounted for, by any address of its account, and leaves nothing behind", () => {
+    const people = [functional("P0090"), functional("P0091")];
+    const directory = [
+      account("p0090@rhr.example"),
+      account("renamed@rhr.example", { aliases: ["p0091@rhr.example"] }),
+      account("orders@rhr.example"),
+    ];
+    assert.deepEqual(
+      planUnaccounted({ people, roster: [], directory, groups: [] }).accounts,
+      [{ account: "orders@rhr.example", admin: false }]
+    );
+    assert.deepEqual(plan({ people, directory }).leavers, []);
+  });
+
+  it("warns about one whose account holds an admin role, and not one whose does not", () => {
+    assert.deepEqual(
+      warned(
+        [functional("P0090"), functional("P0091"), functional("P0092")],
+        [
+          account("p0090@rhr.example", { admin: true }),
+          account("p0091@rhr.example"),
+          // Found through an alias, and named by its primary address.
+          account("Renamed@rhr.example", {
+            admin: true,
+            aliases: ["P0092@rhr.example"],
+          }),
+        ]
+      ),
+      [
+        {
+          personId: "P0090",
+          name: "Account P0090",
+          account: "p0090@rhr.example",
+        },
+        {
+          personId: "P0092",
+          name: "Account P0092",
+          account: "renamed@rhr.example",
+        },
+      ]
+    );
+  });
+
+  it("warns once when two rows reach one account", () => {
+    const people = [
+      functional("P0090"),
+      { ...functional("P0091"), personalEmail: "alias@rhr.example" },
+    ];
+    assert.deepEqual(
+      warned(people, [
+        account("p0090@rhr.example", {
+          admin: true,
+          aliases: ["alias@rhr.example"],
+        }),
+      ]).map((a) => a.personId),
+      ["P0090"]
+    );
+  });
+
+  it("still warns when the row wrongly has another role too", () => {
+    // The sheet accounts for a mentor's Personal Email, so without this
+    // nothing would mention the account at all.
+    const both = {
+      ...mentor("P0090", { roles: ["Mentor", "Functional Account"] }),
+      personalEmail: "inbox@rhr.example",
+    };
+    const directory = [
+      account("p0090@rhr.example"),
+      account("inbox@rhr.example", { admin: true }),
+    ];
+    assert.deepEqual(
+      planUnaccounted({ people: [both], roster: [], directory, groups: [] })
+        .accounts,
+      []
+    );
+    assert.deepEqual(
+      warned([both], directory).map((a) => a.account),
+      ["inbox@rhr.example"]
+    );
+  });
+
+  it("never warns about hawk-mod's own account, a suspended one, or a person's", () => {
+    const own = { ...functional("P0090"), personalEmail: SELF };
+    assert.deepEqual(
+      warned(
+        [own, functional("P0091"), mentor("P0001")],
+        [
+          account("Hawk-Mod@rhr.example", { admin: true }),
+          account("p0091@rhr.example", { admin: true, suspended: true }),
+          account("p0001@rhr.example", { admin: true }),
+        ]
+      ),
+      []
+    );
+  });
+
+  it("an Inactive one is a leaver with an account to suspend, not an admin warning", () => {
+    const people = [functional("P0090", { status: "inactive" })];
+    const directory = [account("p0090@rhr.example", { admin: true })];
+    assert.deepEqual(warned(people, directory), []);
+    const [l] = plan({ people, directory }).leavers;
+    assert.equal(l?.personId, "P0090");
+    assert.deepEqual(l?.reason, { kind: "inactive" });
+    assert.deepEqual(l?.google, { account: "p0090@rhr.example", admin: true });
+  });
+
+  it("lists every one on the sheet, with no account when Google was not read", () => {
+    const people = [
+      functional("P0091", { status: "inactive" }),
+      functional("P0090"),
+      mentor("P0001"),
+    ];
+    assert.deepEqual(
+      functionalAccounts(people, null).map((f) => [
+        f.personId,
+        f.status,
+        f.google,
+      ]),
+      [
+        ["P0090", "active", null],
+        ["P0091", "inactive", null],
+      ]
+    );
+    assert.deepEqual(warned(people, null), []);
   });
 });

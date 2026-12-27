@@ -116,6 +116,7 @@ hawk-mod's `people` table, never the sheet:
 | Mentor             | `Mentor_Details.RHR Email`                                 | Yes, created by a human | Yes, once screened        | `adult`           |
 | Student            | `Student_Details.School Email`                             | No                      | Yes, once consent current | `student`         |
 | Volunteer / Alumni | `People.Personal Email`                                    | No                      | **No**                    | not on the roster |
+| Functional Account | `People.Personal Email`                                    | Yes, created by a human | **No**                    | not on the roster |
 | Parent             | `Emergency_Contacts.Email` (a student's `Parent/Guardian`) | No                      | **No**                    | not on the roster |
 
 Google Group membership uses one address per person: a mentor's RHR Email, a
@@ -720,8 +721,23 @@ group` refusing copies, the leaving buttons reaching Slack, and the
      `MelroseKitchenTour`.
    - **Each becomes a warning** (`google_account_unknown`, and
      `group_outsider` once per address, listing its groups), acknowledged
-     once for a shared account or a known collaborator — no list of shared
-     accounts kept in code. `hawk-mod@` itself is never warned about.
+     once for a known collaborator. `hawk-mod@` itself is never warned
+     about. A shared account was to be acknowledged once too; that changed
+     on 2026-12-27, below.
+   - **A shared account goes on the sheet, and is not acknowledged** (#95,
+     decided with Rachel 2026-12-27). Acknowledging hid something still
+     true: the account left the morning report for good, even if it later
+     gained an admin role. An account that belongs to the team and not to
+     one person now has a `People` row with the role **Functional Account**
+     and its address in Personal Email, so the sheet is the visible list and
+     `google_account_unknown` closes by itself. Marked Inactive, it gets the
+     usual accounts alert with Suspend. An Active one whose Google account
+     holds any admin role is a warning of its own,
+     `functional_account_admin`, which closes once the role is gone. The
+     dry run lists them all. The role changes nothing about monitoring: a
+     functional account is never on the roster, and if it has a Slack
+     account, `unknown_account` still says so. Accepted: like every address
+     on the sheet, it no longer raises `group_outsider`.
    - **Step 7 is finished only after a test** on a throwaway person and
      Google account: join, leave, Remove from groups (its first real use),
      Suspend, come back, Restore, then clean up by hand. The Slack half is

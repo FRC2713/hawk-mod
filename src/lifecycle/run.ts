@@ -34,6 +34,8 @@ import { formatOnboarding } from "../domain/lifecycle/onboardingReport.js";
 import {
   isTrackedGroup,
   planOffboarding,
+  functionalAccounts,
+  functionalAdmins,
   planUnaccounted,
   type DomainGroup,
   type Leaver,
@@ -41,6 +43,8 @@ import {
 } from "../domain/lifecycle/offboarding.js";
 import { formatOffboarding } from "../domain/lifecycle/offboardingReport.js";
 import {
+  FUNCTIONAL_ACCOUNT_ADMIN,
+  functionalAccountAdminFinding,
   GOOGLE_ACCOUNT_UNKNOWN,
   GROUP_OUTSIDER,
   OFFBOARDING_ACCOUNTS,
@@ -1651,6 +1655,7 @@ async function readOffboardingInputs(
     parsed,
     plan,
     unaccounted,
+    functional: functionalAccounts(parsed.people, directory),
     users,
     directory,
     directoryError,
@@ -1672,6 +1677,7 @@ export async function offboardingReport(opts: {
     parsed,
     plan,
     unaccounted,
+    functional,
     users,
     directory,
     directoryError,
@@ -1692,6 +1698,7 @@ export async function offboardingReport(opts: {
     plan,
     labels: personLabels(parsed.people),
     unaccounted,
+    functional,
     suspend,
     asOf: today(),
     slackAccounts: users.length,
@@ -1719,13 +1726,14 @@ async function slackAdminUrl(): Promise<string | null> {
 /**
  * The hourly offboarding check (step 7): one accounts alert per person
  * leaving with a Google or Slack account left, one warning per Google
- * account no RHR Email reaches (hawk-mod@ itself aside), and one per
- * outsider in a group the sheet does not compute. Each closes when the run
- * no longer sees it — but only a run that read the part it depends on, so an
- * unreadable Google never reads as "all done". Returns a line for "sync now".
+ * account the sheet does not have, one per Functional Account holding an
+ * admin role (hawk-mod@ itself aside from both), and one per outsider in a
+ * group the sheet does not compute. Each closes when the run no longer sees
+ * it — but only a run that read the part it depends on, so an unreadable
+ * Google never reads as "all done". Returns a line for "sync now".
  */
 export async function offboardingCheck(slack: WebClient): Promise<string> {
-  const { plan, unaccounted, directoryError, groupsError } =
+  const { plan, unaccounted, functional, directoryError, groupsError } =
     await readOffboardingInputs(slack);
   const url = await slackAdminUrl();
   const self = googleActor().toLowerCase();
@@ -1747,6 +1755,12 @@ export async function offboardingCheck(slack: WebClient): Promise<string> {
     warnings++;
     await raise(f);
   }
+  for (const a of functionalAdmins(functional, self)) {
+    const f = functionalAccountAdminFinding(a);
+    seen.add(f.dedupeKey);
+    warnings++;
+    await raise(f);
+  }
   for (const f of groupOutsiderFindings(unaccounted.outsiders)) {
     seen.add(f.dedupeKey);
     warnings++;
@@ -1755,7 +1769,11 @@ export async function offboardingCheck(slack: WebClient): Promise<string> {
 
   const prefixes = [
     ...(plan.directoryChecked
-      ? [`${OFFBOARDING_ACCOUNTS}:`, `${GOOGLE_ACCOUNT_UNKNOWN}:`]
+      ? [
+          `${OFFBOARDING_ACCOUNTS}:`,
+          `${GOOGLE_ACCOUNT_UNKNOWN}:`,
+          `${FUNCTIONAL_ACCOUNT_ADMIN}:`,
+        ]
       : []),
     ...(plan.groupsChecked ? [`${GROUP_OUTSIDER}:`] : []),
   ];
