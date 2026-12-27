@@ -220,7 +220,8 @@ describe("the lifecycle plan and slack-ids reports", () => {
           slackUserId: "U0101",
         },
       ],
-      labels
+      labels,
+      () => ({ kind: "inactive" })
     );
     assert.ok(
       lines.includes("  P0101 Alex S. (Student), People row 2 -> U0101"),
