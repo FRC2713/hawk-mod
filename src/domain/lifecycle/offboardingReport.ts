@@ -3,6 +3,7 @@ import { maskAddress } from "./heldMembers.js";
 import { labelOf, type PersonLabels } from "./labels.js";
 import type {
   DomainGroup,
+  FunctionalAccount,
   Leaver,
   OffboardingPlan,
   OffboardingReason,
@@ -15,10 +16,11 @@ import type {
  * sheet no longer has, by the roster's name cut down the same way), with
  * reasons and group names. It is an ephemeral reply to the administrator who
  * ran it. Never an address anyone might have given as their own: some of the
- * people leaving are minors. Two exceptions, both for things the sheet cannot
- * name: a Google account nobody accounts for is shown by its address, since
- * every one is a Red Hawk team account, and an outsider in a group is shown
- * partly hidden (`k…@gmail.com`), as held members are.
+ * people leaving are minors. A Functional Account is not a person, so its name
+ * is given whole ("Team Calendar"). Two exceptions, both for things the sheet
+ * cannot name: a Google account nobody accounts for is shown by its address,
+ * since every one is a Red Hawk team account, and an outsider in a group is
+ * shown partly hidden (`k…@gmail.com`), as held members are.
  */
 
 export function reasonText(r: OffboardingReason): string {
@@ -54,6 +56,28 @@ function groupsOf(l: Leaver): string {
   return [...seen.values()].join(", ");
 }
 
+function functionalLine(
+  f: FunctionalAccount,
+  labels: PersonLabels,
+  directoryRead: boolean
+): string {
+  // A row that wrongly has another role too may be a person, so it is named
+  // as people are.
+  const who =
+    f.roles.length === 1
+      ? `${f.personId} ${f.name}`
+      : labelOf(labels, f.personId, f.name);
+  const marks = [
+    f.status === "active"
+      ? ""
+      : f.status === "inactive"
+        ? "Inactive"
+        : "blank or unknown Active/Inactive",
+    directoryRead && f.google?.admin ? "holds an admin role" : "",
+  ].filter(Boolean);
+  return `  ${who}${marks.length ? ` (${marks.join(", ")})` : ""}`;
+}
+
 export function formatOffboarding(opts: {
   plan: OffboardingPlan;
   /** Person ID → label, from the sheet (`personLabels`). */
@@ -66,6 +90,8 @@ export function formatOffboarding(opts: {
   groups: { untracked: DomainGroup[]; total: number } | { error: string };
   /** What nobody on the sheet accounts for; parts not read are left out. */
   unaccounted?: Unaccounted;
+  /** Every Functional Account on the sheet (`functionalAccounts`). */
+  functional?: readonly FunctionalAccount[];
   /** Whether hawk-mod@ may be given a token to suspend and restore accounts. */
   suspend?: { ok: true } | { error: string };
 }): string {
@@ -135,6 +161,17 @@ export function formatOffboarding(opts: {
     }
     if (un.suspended) {
       lines.push(`  and ${un.suspended} suspended, not listed`);
+    }
+  }
+  if (opts.functional) {
+    const read = !("error" in opts.directory);
+    lines.push(
+      "",
+      `Functional Accounts on the lifecycle sheet: ${opts.functional.length}` +
+        (read ? "" : " (admin roles NOT checked)")
+    );
+    for (const f of opts.functional) {
+      lines.push(functionalLine(f, opts.labels, read));
     }
   }
   if (un && !("error" in opts.groups)) {

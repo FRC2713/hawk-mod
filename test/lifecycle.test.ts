@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { planGoogleGroups } from "../src/domain/lifecycle/groupPlan.js";
+import { planOnboarding } from "../src/domain/lifecycle/onboarding.js";
+import { planRoster } from "../src/domain/lifecycle/roster.js";
 import {
   addresses,
   intendedGroups,
@@ -1372,5 +1374,128 @@ describe("planning a Google Group: joining is automatic, leaving waits", () => {
     });
     assert.deepEqual(g("grp-students").add, []);
     assert.deepEqual(g("grp-students").held, []);
+  });
+});
+
+describe("a Functional Account (#95): on the sheet, and nowhere else", () => {
+  const functional: Spec = {
+    id: "P0090",
+    roles: ["Functional Account"],
+    officialEmail: "p0090@redhawkrobotics.org",
+  };
+  const roster = (data: SheetData) =>
+    planRoster({
+      roster: [],
+      sheet: parseSheet(data).people,
+      accounts: [],
+      firstApply: false,
+    });
+
+  it("parses with no sheet problem", () => {
+    const { people, problems } = parseSheet(sheet(functional));
+    assert.deepEqual(problems, []);
+    assert.deepEqual(people[0]!.roles, ["Functional Account"]);
+    assert.equal(people[0]!.officialEmail, "p0090@redhawkrobotics.org");
+  });
+
+  it("is reported, whatever its status, with no Official Email or one off the team's domain", () => {
+    for (const status of ["Active", "Inactive"]) {
+      const messages = (officialEmail: string) => {
+        const { problems } = parseSheet(
+          sheet({ ...functional, status, officialEmail })
+        );
+        return problems.map((p) => [p.tab, p.personId, p.message]);
+      };
+      assert.deepEqual(messages(""), [
+        ["People", "P0090", "Functional Account with no Official Email"],
+      ]);
+      assert.deepEqual(messages("inbox@home.example"), [
+        [
+          "People",
+          "P0090",
+          "Functional Account's Official Email is not @redhawkrobotics.org",
+        ],
+      ]);
+    }
+  });
+
+  it("gets no roster row, no onboarding request and no group", () => {
+    const data = sheet(functional);
+    const { people } = parseSheet(data);
+    const planned = roster(data);
+    assert.deepEqual(planned.changes, []);
+    assert.deepEqual(planned.findings, []);
+    // Even with a Slack account at its address, which `unknown_account` keeps
+    // reporting because there is no roster row.
+    const slack = [
+      { id: "U90", email: "p0090@redhawkrobotics.org", deactivated: false },
+    ];
+    const directory = [
+      {
+        primaryEmail: "p0090@redhawkrobotics.org",
+        aliases: [],
+        suspended: false,
+      },
+    ];
+    for (const accounts of [[], slack]) {
+      assert.deepEqual(
+        planOnboarding(people, accounts, directory, AS_OF).requests,
+        []
+      );
+    }
+    for (const [group, members] of Object.entries(
+      intendedGroups(people, AS_OF)
+    )) {
+      assert.deepEqual(members, [], group);
+    }
+  });
+
+  it("is reported, by Person ID, when the row has another role too", () => {
+    for (const role of ["Mentor", "Student", "Volunteer", "Alumni"]) {
+      const { problems } = parseSheet(
+        sheet({
+          ...functional,
+          roles: ["Functional Account", role],
+          ...(role === "Mentor" ? { mentor: CLEARED } : {}),
+          ...(role === "Student"
+            ? { student: {}, officialEmail: "p0090@school.example" }
+            : {}),
+        })
+      );
+      assert.deepEqual(
+        problems.map((p) => [p.tab, p.personId, p.message]),
+        [
+          [
+            "People_Roles",
+            "P0090",
+            `both Functional Account and ${role}; a functional account is ` +
+              "not a person",
+          ],
+        ]
+      );
+    }
+  });
+
+  it("changes nothing about the other role: a student is still declared one, a mentor an adult", () => {
+    const FA = "Functional Account";
+    const mixed = sheet(
+      { ...student("P0011"), roles: ["Student", FA] },
+      { ...mentor("P0012"), roles: [FA, "Mentor"] }
+    );
+    const alone = sheet(student("P0011"), mentor("P0012"));
+    const planned = roster(mixed);
+    assert.deepEqual(
+      planned.changes.map((c) => c.kind),
+      ["create", "create"]
+    );
+    assert.deepEqual(planned.changes, roster(alone).changes);
+    assert.match(JSON.stringify(planned.changes[0]), /"role":"student"/);
+    assert.match(JSON.stringify(planned.changes[1]), /"role":"adult"/);
+
+    const members = (data: SheetData) =>
+      Object.entries(intendedGroups(parseSheet(data).people, AS_OF)).map(
+        ([group, people]) => [group, addresses(people)]
+      );
+    assert.deepEqual(members(mixed), members(alone));
   });
 });

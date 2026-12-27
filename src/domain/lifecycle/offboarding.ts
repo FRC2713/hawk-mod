@@ -1,7 +1,12 @@
 import { addressKey } from "./address.js";
 import { GOOGLE_GROUP_IDS, intendedParents } from "./groups.js";
 import type { DirectoryAccount, OnboardingSlackAccount } from "./onboarding.js";
-import { groupAddress, type SheetPerson, type SheetRole } from "./sheet.js";
+import {
+  groupAddress,
+  type SheetPerson,
+  type SheetRole,
+  type SheetStatus,
+} from "./sheet.js";
 
 /**
  * Step 7 of the lifecycle sync (capability I): what is left behind when
@@ -28,6 +33,8 @@ import { groupAddress, type SheetPerson, type SheetRole } from "./sheet.js";
  * Mentor or Student; a volunteer's or alumnus's Personal Email while they are Active. Any other
  * address on their row is left behind — so a graduate who is now an Active
  * Alumnus leaves their Official Email behind and keeps their Personal Email.
+ * A Functional Account's Official Email is its own while it is Active, when
+ * that is the row's only role; with another role too, the other role decides.
  * A mentor's or student's Personal Email is never looked for: it is not how
  * anyone is added, and it may be a parent's place in a group of its own.
  *
@@ -149,7 +156,13 @@ function addressesOf(p: SheetPerson): Addresses {
   const put = (address: string | null | undefined, current: boolean) => {
     if (address) (current ? out.current : out.left).push(lower(address));
   };
-  put(p.officialEmail, belongsInSlack(p));
+  put(
+    p.officialEmail,
+    belongsInSlack(p) ||
+      (p.status === "active" &&
+        p.roles.length > 0 &&
+        p.roles.every((r) => r === "Functional Account"))
+  );
   // Only when it is the address they are added by: a volunteer or alumnus.
   if (groupAddress(p) === p.personalEmail) {
     put(p.personalEmail, p.status === "active");
@@ -336,15 +349,22 @@ export type Unaccounted = {
 /**
  * What nobody on the sheet accounts for: Google accounts no Official Email (or
  * roster address) reaches — an old mentor never put on the sheet, a shared
- * inbox, hawk-mod@ itself — and members of the groups the sheet does not
- * compute whose address the sheet does not have. Both are lists to read, not
- * leavers: nothing here is suspended or removed.
+ * inbox with no Functional Account row, hawk-mod@ itself — and members of the
+ * groups the sheet does not compute whose address the sheet does not have.
+ * Both are lists to read, not leavers: nothing here is suspended or removed.
  *
  * An address is on the sheet if it is anyone's Official Email or Personal Email, whatever their status, or a parent address anyone lists —
  * except a current student's Personal Email, which is never a way into a
  * group, so finding one there is worth a warning. An address that is an
  * alias of a Google account counts as that account's primary, and the other
  * way round.
+ *
+ * For a Google account, a mentor's Personal Email does not count either: a
+ * mentor's account is their RHR Email and nothing else. A team account typed
+ * there would otherwise go unmentioned whatever became of it, since a
+ * mentor's Personal Email is never looked for when they leave (#95). Nor does
+ * a Functional Account's: its address is its Official Email, the only one
+ * checked for an admin role (`functionalAccounts`).
  */
 export function planUnaccounted(args: {
   people: readonly SheetPerson[];
@@ -353,12 +373,22 @@ export function planUnaccounted(args: {
   groups: readonly DomainGroup[] | null;
 }): Unaccounted {
   const known = new Set<string>();
-  const add = (a: string | null | undefined) => {
-    if (a) known.add(addressKey(a));
+  // The same, less the Personal Emails of mentors and Functional Accounts:
+  // what accounts for a Google account.
+  const knownAccounts = new Set<string>();
+  const add = (a: string | null | undefined, account = true) => {
+    if (!a) return;
+    known.add(addressKey(a));
+    if (account) knownAccounts.add(addressKey(a));
   };
   for (const p of args.people) {
     add(p.officialEmail);
-    if (!p.roles.includes("Student")) add(p.personalEmail);
+    if (!p.roles.includes("Student")) {
+      add(
+        p.personalEmail,
+        !p.roles.includes("Mentor") && !p.roles.includes("Functional Account")
+      );
+    }
     for (const a of p.parentEmails) add(a);
   }
   for (const r of args.roster) add(r.email);
@@ -380,7 +410,7 @@ export function planUnaccounted(args: {
   const accounts: UnaccountedAccount[] = [];
   let suspended = 0;
   for (const a of args.directory ?? []) {
-    if (addressesOf(a).some((x) => known.has(addressKey(x)))) continue;
+    if (addressesOf(a).some((x) => knownAccounts.has(addressKey(x)))) continue;
     if (a.suspended) suspended++;
     else accounts.push({ account: lower(a.primaryEmail), admin: a.admin });
   }
@@ -406,4 +436,79 @@ export function planUnaccounted(args: {
       x.address.localeCompare(y.address)
   );
   return { accounts, suspended, outsiders };
+}
+
+/** A Functional Account on the sheet, with the Google account behind it. */
+export type FunctionalAccount = {
+  personId: string;
+  name: string;
+  status: SheetStatus;
+  /** Every role on the row: more than this one is a sheet problem. */
+  roles: SheetRole[];
+  /** `null` if Google has no account at its address, or was not read. */
+  google: { account: string; admin: boolean; suspended: boolean } | null;
+};
+
+/**
+ * Every Functional Account on the sheet, whatever its status, by Person ID.
+ * Its address is its Official Email, even on a row that wrongly has another
+ * role as well, and is matched to a Google account as `planUnaccounted`
+ * matches it: an account that stops being warned about as unknown because of
+ * a row here is one this finds.
+ */
+export function functionalAccounts(
+  people: readonly SheetPerson[],
+  directory: readonly OffboardingAccount[] | null
+): FunctionalAccount[] {
+  return people
+    .filter((p) => p.roles.includes("Functional Account"))
+    .map((p) => {
+      const key = p.officialEmail ? addressKey(p.officialEmail) : null;
+      const a = key
+        ? directory?.find((x) =>
+            [x.primaryEmail, ...x.aliases].some((y) => addressKey(y) === key)
+          )
+        : undefined;
+      return {
+        personId: p.personId,
+        name: p.name,
+        status: p.status,
+        roles: [...p.roles],
+        google: a
+          ? {
+              account: lower(a.primaryEmail),
+              admin: a.admin,
+              suspended: a.suspended,
+            }
+          : null,
+      };
+    })
+    .sort((x, y) => x.personId.localeCompare(y.personId));
+}
+
+/** A Functional Account to warn about: its account holds an admin role. */
+export type FunctionalAdmin = {
+  personId: string;
+  name: string;
+  account: string;
+};
+
+/**
+ * Active Functional Accounts whose active Google account holds any admin
+ * role, one per account. An Inactive one is `offboarding_accounts`' business,
+ * which already says a Super Admin must remove the role first. `self` is
+ * hawk-mod's own account, which needs its role and is never warned about.
+ */
+export function functionalAdmins(
+  accounts: readonly FunctionalAccount[],
+  self: string
+): FunctionalAdmin[] {
+  const out = new Map<string, FunctionalAdmin>();
+  for (const { personId, name, status, google } of accounts) {
+    if (status !== "active" || !google?.admin || google.suspended) continue;
+    const { account } = google;
+    if (account === lower(self) || out.has(account)) continue;
+    out.set(account, { personId, name, account });
+  }
+  return [...out.values()];
 }

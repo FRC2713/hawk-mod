@@ -8,6 +8,7 @@ import {
 import { GOOGLE_GROUP_IDS } from "../src/domain/lifecycle/groups.js";
 import {
   isTrackedGroup,
+  type FunctionalAccount,
   type OffboardingPlan,
 } from "../src/domain/lifecycle/offboarding.js";
 import { formatOffboarding } from "../src/domain/lifecycle/offboardingReport.js";
@@ -307,5 +308,58 @@ describe("the offboarding dry run: what nobody accounts for", () => {
     });
     assert.doesNotMatch(text, /does not account for/);
     assert.doesNotMatch(text, /not on the lifecycle sheet/);
+  });
+});
+
+describe("the offboarding dry run: Functional Accounts (#95)", () => {
+  const fa = (
+    personId: string,
+    name: string,
+    extra: Partial<FunctionalAccount> = {}
+  ): FunctionalAccount => ({
+    personId,
+    name,
+    status: "active",
+    roles: ["Functional Account"],
+    google: { account: "team@rhr.example", admin: false, suspended: false },
+    ...extra,
+  });
+  const admin = { account: "a@rhr.example", admin: true, suspended: false };
+  const functional = [
+    fa("P0090", "Test Inbox"),
+    fa("P0091", "Sync Robot", { google: admin }),
+    fa("P0092", "Old Inbox", { status: "inactive", google: admin }),
+  ];
+
+  it("lists each by Person ID and name, and marks any holding an admin role", () => {
+    const text = report({ functional });
+    assert.match(
+      text,
+      /Functional Accounts on the lifecycle sheet: 3\n {2}P0090 Test Inbox\n {2}P0091 Sync Robot \(holds an admin role\)\n {2}P0092 Old Inbox \(Inactive, holds an admin role\)\n/
+    );
+    assert.doesNotMatch(text, /@/);
+  });
+
+  it("says admin roles were not checked when Google could not be read", () => {
+    const text = report({
+      functional: functional.map((f) => ({ ...f, google: null })),
+      directory: { error: "Google refused to list user accounts." },
+    });
+    assert.match(
+      text,
+      /Functional Accounts on the lifecycle sheet: 3 \(admin roles NOT checked\)\n {2}P0090 Test Inbox\n/
+    );
+  });
+
+  it("shortens the name on a row with another role: it may be a person", () => {
+    const text = report({
+      functional: [
+        fa("P0040", "Kid Graduate", {
+          roles: ["Alumni", "Functional Account"],
+        }),
+      ],
+    });
+    assert.match(text, /P0040 Kid G\./);
+    assert.doesNotMatch(text, /Kid Graduate/);
   });
 });

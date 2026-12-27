@@ -2,6 +2,7 @@ import type { NewFinding } from "../findings.js";
 import { maskAddress } from "./heldMembers.js";
 import {
   leavingWhy,
+  type FunctionalAdmin,
   type Leaver,
   type OffboardingReason,
   type Outsider,
@@ -10,15 +11,20 @@ import {
 
 /**
  * Step 7's alerts, worded purely from the plan (docs/lifecycle-sync.md,
- * "Leaving the team"). Three kinds, all in the alert channel:
+ * "Leaving the team"). Four kinds, all in the alert channel:
  *
  * - `offboarding_accounts`: one per person leaving with an account left —
  *   **Suspend Google account** while their Google account is active and holds
  *   no admin role, and a line asking an admin to deactivate their Slack
  *   account, which Slack Pro gives hawk-mod no way to do. It closes on its
  *   own once Google and Slack show both done.
- * - `google_account_unknown`: an active Google account no one's Official Email
- *   reaches. A warning: it may be a shared account, acknowledged once.
+ * - `google_account_unknown`: an active Google account no address on the
+ *   sheet reaches. A warning, which closes once the account is on the sheet:
+ *   on a mentor's row, or as a Functional Account if it belongs to the team
+ *   and not to one person (#95).
+ * - `functional_account_admin`: an Active Functional Account whose Google
+ *   account holds an admin role. A kind of its own, so that acknowledging
+ *   the warning above can never keep this one quiet.
  * - `group_outsider`: an address the sheet does not have, in a group the
  *   sheet does not compute. A warning, never a removal: those groups can
  *   hold outside collaborators (decided 2026-09-29).
@@ -31,6 +37,7 @@ import {
 
 export const OFFBOARDING_ACCOUNTS = "offboarding_accounts" as const;
 export const GOOGLE_ACCOUNT_UNKNOWN = "google_account_unknown" as const;
+export const FUNCTIONAL_ACCOUNT_ADMIN = "functional_account_admin" as const;
 export const GROUP_OUTSIDER = "group_outsider" as const;
 
 /** What an accounts alert records, for its button and for the click. */
@@ -113,9 +120,27 @@ export function unknownGoogleAccountFinding(a: UnaccountedAccount): NewFinding {
     summary:
       `An active Google account the lifecycle sheet does not account for: ` +
       `${a.account}${a.admin ? ", which holds an admin role" : ""}. No one's ` +
-      `Official Email is this account. If it is a mentor's, put it on their row; ` +
-      `if it is a shared account, acknowledge this. Nothing was changed.`,
+      `Official Email is this account. If it is a mentor's, put it on their row ` +
+      `as their Official Email; if it belongs to the team and not to one person, ` +
+      `add it to the sheet as a Functional Account, with this address as its ` +
+      `Official Email. Nothing was changed.`,
     detail: { admin: a.admin },
+  };
+}
+
+export function functionalAccountAdminFinding(a: FunctionalAdmin): NewFinding {
+  return {
+    kind: FUNCTIONAL_ACCOUNT_ADMIN,
+    dedupeKey: `${FUNCTIONAL_ACCOUNT_ADMIN}:${a.account}`,
+    severity: "warn",
+    subjectRef: a.personId,
+    summary:
+      `${a.personId} ${a.name}, a Functional Account on the lifecycle sheet, ` +
+      `holds a Google admin role (${a.account}). Anyone, or any software, ` +
+      `that can sign in to it can use that role. If it does not need the ` +
+      `role, a Super Admin removes it, and this closes on its own. Nothing ` +
+      `was changed.`,
+    detail: { personId: a.personId },
   };
 }
 

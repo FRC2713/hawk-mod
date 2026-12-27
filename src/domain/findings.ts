@@ -58,8 +58,10 @@ export const FINDING_KINDS = [
    * (an admin deactivates it by hand).
    */
   "offboarding_accounts",
-  /** An active Google account no one's Official Email on the sheet reaches. */
+  /** An active Google account no Official Email (or other address) reaches. */
   "google_account_unknown",
+  /** An Active Functional Account whose Google account holds an admin role. */
+  "functional_account_admin",
   /** An address the sheet does not have, in a group it does not compute. */
   "group_outsider",
 ] as const;

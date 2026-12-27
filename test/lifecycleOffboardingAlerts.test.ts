@@ -11,6 +11,7 @@ import {
 } from "../src/domain/lifecycle/heldMembers.js";
 import type { Leaver } from "../src/domain/lifecycle/offboarding.js";
 import {
+  functionalAccountAdminFinding,
   groupOutsiderFindings,
   offboardingAccountsFinding,
   offersSuspend,
@@ -177,9 +178,37 @@ describe("warnings for what nobody accounts for", () => {
       f.summary,
       "An active Google account the lifecycle sheet does not account for: " +
         "calendar@rhr.example. No one's Official Email is this account. If it is a " +
-        "mentor's, put it on their row; if it is a shared account, " +
-        "acknowledge this. Nothing was changed."
+        "mentor's, put it on their row as their Official Email; if it belongs to " +
+        "the team and not to one person, add it to the sheet as a Functional Account, " +
+        "with this address as its Official Email. " +
+        "Nothing was changed."
     );
+    assert.doesNotMatch(f.summary, /acknowledge/i);
+    assert.equal(
+      lifecycleAction({ kind: f.kind, dedupe_key: f.dedupeKey }),
+      null
+    );
+  });
+
+  it("a Functional Account holding an admin role, under a kind of its own", () => {
+    const f = functionalAccountAdminFinding({
+      personId: "P0090",
+      name: "Test Inbox",
+      account: "inbox@rhr.example",
+    });
+    assert.equal(f.kind, "functional_account_admin");
+    // Never the key of a `google_account_unknown` someone acknowledged.
+    assert.equal(f.dedupeKey, "functional_account_admin:inbox@rhr.example");
+    assert.equal(f.severity, "warn");
+    assert.equal(
+      f.summary,
+      "P0090 Test Inbox, a Functional Account on the lifecycle sheet, " +
+        "holds a Google admin role (inbox@rhr.example). Anyone, or any " +
+        "software, that can sign in to it can use that role. If it does not " +
+        "need the role, a Super Admin removes it, and this closes on its " +
+        "own. Nothing was changed."
+    );
+    // The default buttons.
     assert.equal(
       lifecycleAction({ kind: f.kind, dedupe_key: f.dedupeKey }),
       null

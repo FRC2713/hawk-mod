@@ -116,6 +116,7 @@ hawk-mod's `people` table, never the sheet:
 | Mentor             | `People.Official Email` (an RHR address)                   | Yes, created by a human | Yes, once screened        | `adult`           |
 | Student            | `People.Official Email` (a school address)                 | No                      | Yes, once consent current | `student`         |
 | Volunteer / Alumni | `People.Personal Email`                                    | No                      | **No**                    | not on the roster |
+| Functional Account | `People.Official Email` (an RHR address)                   | Yes, created by a human | **No**                    | not on the roster |
 | Parent             | `Emergency_Contacts.Email` (a student's `Parent/Guardian`) | No                      | **No**                    | not on the roster |
 
 Google Group membership uses one address per person: a mentor's or student's
@@ -682,7 +683,9 @@ group` refusing copies, the leaving buttons reaching Slack, and the
      keep an account that reaches the Red Hawk drive. A lapsed CORI is not
      leaving, and suspends nothing.
    - **Leaving is per address.** An Official Email is theirs while they are
-     an Active Mentor or an Active Student, a Personal Email (volunteers and alumni) while Active. A mentor's or student's
+     an Active Mentor or an Active Student (or an Active Functional
+     Account and nothing else), a Personal Email (volunteers and alumni)
+     while Active. A mentor's or student's
      Personal Email is never looked for, and an address anyone Active still
      uses — including as an Active student's parent — is never left behind.
    - **Restore** is a button on the existing "suspended account" onboarding
@@ -711,7 +714,7 @@ group` refusing copies, the leaving buttons reaching Slack, and the
    - **Someone in them the sheet does not have is a warning, never a
      removal**: these groups may hold outside collaborators, and that may
      need revisiting if there come to be more of them. An address counts as
-     on the sheet if it is anyone's RHR, School or Personal Email, or a
+     on the sheet if it is anyone's Official or Personal Email, or a
      parent address — except a current student's Personal Email, which is
      never a way into a group. The warning shows the address partly hidden.
    - **Google accounts no RHR Email reaches are listed** in the dry run, to
@@ -723,8 +726,27 @@ group` refusing copies, the leaving buttons reaching Slack, and the
      `MelroseKitchenTour`.
    - **Each becomes a warning** (`google_account_unknown`, and
      `group_outsider` once per address, listing its groups), acknowledged
-     once for a shared account or a known collaborator — no list of shared
-     accounts kept in code. `hawk-mod@` itself is never warned about.
+     once for a known collaborator. `hawk-mod@` itself is never warned
+     about. A shared account was to be acknowledged once too; that changed
+     on 2026-12-27, below.
+   - **A shared account goes on the sheet, and is not acknowledged** (#95,
+     decided with Rachel 2026-12-27). Acknowledging hid something still
+     true: the account left the morning report for good, even if it later
+     gained an admin role. An account that belongs to the team and not to
+     one person now has a `People` row with the role **Functional Account**
+     and its address in Official Email, so the sheet is the visible list and
+     `google_account_unknown` closes by itself. Marked Inactive, it gets the
+     usual accounts alert with Suspend. An Active one whose Google account
+     holds any admin role is a warning of its own,
+     `functional_account_admin`, which closes once the role is gone. The
+     dry run lists them all. The role changes nothing about monitoring: a
+     functional account is never on the roster, and if it has a Slack
+     account, `unknown_account` still says so. **A mentor's Personal Email
+     never accounts for a Google account**: a mentor's account is their
+     Official Email and nothing else, so a team account typed there stays a
+     `google_account_unknown` warning until the account has a row of its own
+     (Rachel, 2026-12-27). Accepted: like every address
+     on the sheet, it no longer raises `group_outsider`.
    - **Step 7 is finished only after a test** on a throwaway person and
      Google account: join, leave, Remove from groups (its first real use),
      Suspend, come back, Restore, then clean up by hand. The Slack half is

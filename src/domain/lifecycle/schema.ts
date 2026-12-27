@@ -20,8 +20,9 @@ export const SHEET_TABS = {
     "Legal First Name",
     "Preferred First Name",
     "Legal Last Name",
-    // The team address: a mentor's RHR email, a student's school email. The
-    // one address a mentor or student is added, invited or matched by (#100).
+    // The team address: a mentor's RHR email, a student's school email, a
+    // Functional Account's own (#95). The one address a mentor or student is
+    // added, invited or matched by (#100).
     "Official Email",
     // The group address for volunteers and alumni, who have no other. Never a
     // mentor's or student's: see groupAddress in sheet.ts.

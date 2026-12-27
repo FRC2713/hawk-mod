@@ -22,7 +22,7 @@ sheet for their own copy of hawk-mod. It describes the sheet **as built**.
 
 ## 1. Purpose
 
-The sheet is the **single source of truth** for every human involved with the robotics program: mentors, volunteers, students, and alumni. A sync script/app (hawk-mod) reads and writes this data to keep three systems aligned with it:
+The sheet is the **single source of truth** for every human involved with the robotics program: mentors, volunteers, students, and alumni. It also lists the Google accounts that belong to the team and not to one person (functional accounts). A sync script/app (hawk-mod) reads and writes this data to keep three systems aligned with it:
 
 1. **Slack** membership and Slack User ID linkage
 2. **Google Groups** membership (computed groups like `grp-all-team`, `grp-ra`, etc.)
@@ -36,6 +36,7 @@ The `_Instructions` tab inside the sheet is a living quick-reference for anyone 
 
 - **`Person ID` is the only key.** Every tab except `Reference_Lists` and `_Instructions` links back to a human via `Person ID`. Format: `P####` — a 4-digit, zero-padded integer (e.g. `P0001`, `P0042`).
 - **One row per human, ever, in `People`.** Nobody gets a second `Person ID`. Before adding a new person, search `People` by name/email first. hawk-mod lists two `Person ID`s that share an Official Email as a sheet problem, by Person ID and row. That is how a second `Person ID` for the same person usually shows. (Personal Email is not compared, since siblings can share a family address.)
+- **The one kind of `People` row that is not a human is a functional account**: a Google account that belongs to the team and not to one person, such as a shared calendar, an inbox several people use, or an account only software uses. It gets its own `Person ID` and the role `Functional Account`, so that the sheet accounts for every Google account the team has. It never shares a row with a person: a row that is a Functional Account and also holds another role is listed as a sheet problem, and the other role keeps working as if it were alone. See "New functional account" in Section 4.
 - **Next Person ID** = `MAX(existing values in People!A2:A) + 1`. IDs are never reused or reassigned, even after someone is removed from the program.
 - **Roles are rows, not columns.** A person's role(s) — `Mentor` / `Volunteer` / `Alumni` / `Student` — live in `People_Roles` as one row per role held. A person can hold more than one role at once (e.g. a former Student who becomes an Alumni and later a Mentor keeps all three role rows). There is no separate "Mentors" tab — mentor-specific fields live in `Mentor_Details`, keyed by `Person ID`.
 - **Role-specific fields live in extension tabs**, keyed by `Person ID`: `Mentor_Details`, `Mentor_Admin_Roles`, `Student_Details`, `Student_Surveys`, `Student_Survey_Concepts`, `Alumni_Details`. Only add a row for someone who actually holds that role.
@@ -63,9 +64,10 @@ The `_Instructions` tab inside the sheet is a living quick-reference for anyone 
   | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------- |
   | Mentor                                  | Always their `@redhawkrobotics.org` address. A personal address here is reported and never used to add or invite them | Contact only          |
   | Student                                 | Their school address (`@melroseschools.com`), with a few exceptions entered by hand                                   | Contact only          |
+  | Functional Account                      | Its `@redhawkrobotics.org` address                                                                                    | Blank                 |
   | Volunteer or Alumni, with no other role | Blank once they have left the groups and accounts it was for (see _New alumnus_)                                      | Used for their groups |
 
-  hawk-mod lists as a sheet problem, by Person ID and never by address: a mentor's that is not on the team's domain, a student's that is not on the school's (it still works), a blank one on a mentor or student who is not Inactive, and the same one on two rows. An RHR address that is also in `Personal Email` is fine. None of these ends anyone's monitoring or removes anyone from a group.
+  hawk-mod lists as a sheet problem, by Person ID and never by address: a mentor's or functional account's that is not on the team's domain, a student's that is not on the school's (it still works), a blank one on a mentor or student who is not Inactive, or on any functional account, and the same one on two rows. An RHR address that is also in `Personal Email` is fine. None of these ends anyone's monitoring or removes anyone from a group.
 
 - **The old address and Slack User ID columns are on their way out** (https://github.com/FRC2713/hawk-mod/issues/100). `RHR Email` and `Slack User ID` on `Mentor_Details`, and `School Email` and `Slack User ID` on `Student_Details`, are no longer used. hawk-mod still reads them, only to list each row where one is filled in and differs from `People`. **Do not delete them yet**: hawk-mod refuses the whole sheet while a column it expects is missing. They go after a second deploy. Enter new values on `People` only.
 - **The Slack User ID column** (on `People`) is normally filled in **by hawk-mod** once the person joins Slack — `/hawkmod lifecycle slack-ids apply` in Slack. hawk-mod only fills a blank cell, and only on an exact match between the Slack account's email and the person's Official Email. It fills in mentors and students only, never overwrites an ID, and writes nothing else to the sheet. Typing one in by hand is allowed when needed, typically when someone's Slack email is not that address; hawk-mod trusts a typed ID unless it is not a live Slack account or appears on two rows.
@@ -85,7 +87,7 @@ Legend: **PK** = uses `Person ID` as its linking key. **Dropdown** = validated a
 
 Not data — a single column of plain-text paragraphs (one per row) explaining the rules above and giving step-by-step "how to add a new X" procedures. Meant to be read by both humans and AI agents editing the sheet directly. Kept in sync with this document's Section 2 and Section 5.
 
-### `People` (PK: `Person ID`, one row per human, ever)
+### `People` (PK: `Person ID`, one row per human or functional account, ever)
 
 | Column                         | Notes                                                                                                                                                                   |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -96,8 +98,8 @@ Not data — a single column of plain-text paragraphs (one per row) explaining t
 | Legal Last Name                |                                                                                                                                                                         |
 | Legal Suffix                   | As on their ID, such as `Jr.` or `III`; used to book flights                                                                                                            |
 | Cell Phone                     |                                                                                                                                                                         |
-| Official Email                 | The team address: a mentor's RHR address, a student's school address (Section 2)                                                                                        |
-| Personal Email                 | Contact only for a mentor or student; the group address for a volunteer or alum                                                                                         |
+| Official Email                 | The team address: a mentor's RHR address, a student's school address, a functional account's own (Section 2)                                                            |
+| Personal Email                 | Contact only for a mentor or student; the group address for a volunteer or alum; blank for a functional account                                                         |
 | Slack User ID                  | Normally filled in by hawk-mod, for mentors and students; may be typed in when needed (Section 2)                                                                       |
 | Mailing Address                |                                                                                                                                                                         |
 | Pronouns                       | Dropdown (`Reference_Lists!I`)                                                                                                                                          |
@@ -122,10 +124,10 @@ Emergency contact info is intentionally **not** on this tab — see `Emergency_C
 
 ### `People_Roles` (PK: `Person ID`, one row per role held)
 
-| Column    | Notes                                                                      |
-| --------- | -------------------------------------------------------------------------- |
-| Person ID |                                                                            |
-| Role      | Dropdown (`Reference_Lists!A`): `Mentor`, `Volunteer`, `Alumni`, `Student` |
+| Column    | Notes                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| Person ID |                                                                                                  |
+| Role      | Dropdown (`Reference_Lists!A`): `Mentor`, `Volunteer`, `Alumni`, `Student`, `Functional Account` |
 
 A person can have multiple rows (multiple roles). Roles are additive/historical — gaining a new role (e.g. Student → Alumni) does not remove the old role row.
 
@@ -252,7 +254,7 @@ One column per dropdown, values top-to-bottom. This is the **only** place free-t
 
 | Column                       | Backs                                                         | Values                                                                                                                                                                                                   |
 | ---------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A — Roles                    | `People_Roles.Role`                                           | Mentor, Volunteer, Alumni, Student                                                                                                                                                                       |
+| A — Roles                    | `People_Roles.Role`                                           | Mentor, Volunteer, Alumni, Student, Functional Account                                                                                                                                                   |
 | B — Admin Roles              | `Mentor_Admin_Roles.Admin Role`                               | Groups Admin, Help Desk Admin                                                                                                                                                                            |
 | C — Relationship             | `Emergency_Contacts.Relationship`                             | Parent/Guardian, Grandparent, Spouse, Sibling, Friend, Other, Step-parent                                                                                                                                |
 | D — Active/Inactive          | `People.Active/Inactive`                                      | Active, Inactive                                                                                                                                                                                         |
@@ -300,6 +302,16 @@ One column per dropdown, values top-to-bottom. This is the **only** place free-t
 2. Add a new `People_Roles` row: `Role = Alumni`. Keep their existing Student role row too — roles are additive/historical, not overwritten.
 3. Add an `Alumni_Details` row: `College` + `Expected Graduation Date`.
 4. Leave their `Official Email` as it is until hawk-mod's alerts about them are done (Remove from groups, Suspend Google account): it is how hawk-mod knows which address they left behind. Then blank it. Their `Personal Email` is what puts them in `grp-alumni`.
+
+### New functional account
+
+For a Google account that belongs to the team and not to one person. A mentor's own account is never one: it goes on their row as `Official Email`. Never put a team account in a mentor's `Personal Email`: hawk-mod still warns that the sheet does not account for it.
+
+1. Check `People` first: the account may already have a row.
+2. Generate the next `Person ID` and add a `People` row. Put the account's name in the name columns (such as `Team` and `Calendar`) and its address in `Official Email`. Set `Active/Inactive = Active` and `Status Changed Date = today`. Leave everything else blank.
+3. Add a `People_Roles` row: `Role = Functional Account`, and no other role.
+
+hawk-mod then stops warning that the sheet does not account for that Google account. It gives the row no monitoring, no group and no invite. It warns if the account holds a Google admin role. When the account is no longer needed, set the row to Inactive, and hawk-mod offers to suspend the account.
 
 If a situation isn't covered by these rules, ask the sheet's owner before guessing.
 

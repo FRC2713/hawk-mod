@@ -149,13 +149,23 @@ is reported, never silently reconciled in the direction that reduces monitoring.
 The lifecycle sync is being built in steps; see `docs/lifecycle-sync.md`.
 
 **Lifecycle sheet**:
-The RHR User Lifecycle Management DB, a Google Sheet holding one row per person
-the program has ever had. It is where people are edited. hawk-mod reads it and
-never edits it, except to write back a Slack User ID.
+The RHR User Lifecycle Management DB, a Google Sheet holding one row per
+person the program has ever had, and one per **functional account**. It is
+where people are edited. hawk-mod reads it and never edits it, except to write
+back a Slack User ID.
 _Avoid_: Database, spreadsheet, roster
 
 **Person ID**:
 A person's `P####` key in the lifecycle sheet. Never reused, never reassigned.
+A functional account has one too, though it is not a person.
+
+**Functional account**:
+A Google account that belongs to the team and not to one person: a shared
+calendar, an inbox several people use, or an account only software uses. Listed
+on the lifecycle sheet with the role Functional Account. It is not a
+**person**: never on the roster, never an **adult**, never monitored, and
+listing one silences nothing about direct messages or enrollment.
+_Avoid_: Shared account, service account, bot
 
 **Cleared**:
 A mentor whose Youth Protection Training, background screening and CORI are
