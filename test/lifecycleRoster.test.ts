@@ -74,6 +74,7 @@ function sheetStudent(
     roles: ["Student"],
     mentor: null,
     student: {
+      graduationYear: null,
       row: row++,
       schoolEmail:
         opts.schoolEmail === undefined

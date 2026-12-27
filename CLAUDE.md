@@ -339,7 +339,12 @@ only a lead or RA flag turned off; someone leaving, a CORI lapse, or an
 account the sheet does not know is held, and the membership Apply sends keeps
 them (`membershipAfter`) — `usergroups.users.update` replaces the whole list,
 so leaving someone out removes them. What the copies are _for_ is their
-default channels.
+default channels. `@seniors`…`@freshmen` (#90) are copies with no Google
+group, from `Graduation Year` (`domain/lifecycle/grades.ts`): a grade move on
+1 July is removed by Apply and does not count toward the 25% refusal, and a
+student the sheet places in no grade stays where they are. A grade group
+everyone moves out of is disabled, not emptied (Slack refuses an empty group),
+and turned back on by the Apply that next adds someone.
 
 **Onboarding asks; it never acts** (step 6, capability H). The pure planner
 (`domain/lifecycle/onboarding.ts`) reads the sheet, Slack's accounts and
@@ -469,11 +474,13 @@ Building locally on macOS can trip the "access data from other apps" prompt;
 
 Read `docs/release-pipeline.md` when changing image publication or deployment
 configuration. Publishing calls reusable CI, smoke-tests fresh and prior-release
-databases, then publishes the tested image by digest and proposes a suite PR.
+databases, then publishes the tested image by digest. Nothing opens the suite
+release PR: someone does, and Deploy keeps installing the old image until it
+merges.
 Keep `.hawk/app.json` synchronized with environment, health and storage changes.
 `node scripts/deploy-check.mjs` validates the built image configuration without
 opening SQLite or starting external clients. Production promotion belongs in
-hawk_suite and retains a separate approval.
+hawk_suite, where starting Deploy is the decision to deploy.
 
 ## Trusted gateway identity
 

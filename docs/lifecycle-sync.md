@@ -314,6 +314,38 @@ account useful. A student already in them whose consent lapses — everyone, on
 1 August — stays, held by nobody: what Slack Consent gates is an active
 account, which `unconsented_account` reports. The Google groups do not wait.
 
+**Grade groups (#90):** `@seniors`, `@juniors`, `@sophomores` and
+`@freshmen` are Slack copies with no Google group: `@students` split by
+`Student_Details.Graduation Year` (`domain/lifecycle/grades.ts`). They are for
+mentions and default channels only; grade is never a policy input. The school
+year runs 1 July to 30 June, so everyone moves up on **1 July**: a Graduation
+Year in the June that ends this school year is a senior, three years later a
+freshman. A year further out, one already past while the sheet still says
+Active Student, or a blank cell places the student in no grade: they join
+none, **stay in any they are already in** (a blank or mistyped cell says
+nothing about where they belong, so a column read wrong empties nothing), and
+are listed by Person ID in `/hawkmod lifecycle slack-groups`. A blank cell for
+an Active student is also a sheet problem. They wait for Slack Consent like
+`@students`.
+
+Moving up a grade is a removal Apply makes, not a hold: nobody is leaving.
+**A move does not count toward the 25% refusal** (decided 2026-12-01), or
+every grade group would need Apply anyway every July; any other removal
+still counts. A graduate is held in `@seniors` like any leaver. Slack cannot
+hold an empty user group, so on 1 July, when every freshman moves up and no
+recruit is on the sheet yet, Apply **disables `@freshmen`** rather than
+emptying it (decided 2026-12-01): the rising sophomores join `@sophomores`
+the same day, and nobody is mentioned by a group of last year's freshmen. A
+disabled grade group is read as empty, and the first Apply with someone to
+add turns it back on with only them in it. Only a group everyone is moving
+out of is disabled — never one anyone is leaving or held in — and any other
+copy disabled in Slack is still skipped. The finding and the dry run name a
+move as one: _P0123 Alex R. (Student) (from @juniors)_.
+
+Check, before the first Apply, that a few students you know land in the right
+grade: a column typed as something other than the graduation June would move
+everyone by the same amount, and moves are not refused.
+
 **Every Slack group change is applied by a click, as the person who clicked**
 (decided 2026-09-27). Slack accepts group edits only from an administrator's
 own token — the bot cannot, since §6 keeps group editing admin-only — so rather
@@ -534,7 +566,8 @@ is where an administrator runs them.
 
    - **The Google rule, not "every difference".** Apply adds whoever the
      sheet puts in a copy — someone removed by hand is put back — and removes
-     only a lead or RA flag turned off. Someone leaving (Inactive, role gone,
+     only a lead or RA flag turned off (and, in the grade groups added for
+     #90, a student who moved up a grade). Someone leaving (Inactive, role gone,
      CORI lapsed) or an account the sheet does not account for, including
      someone added by hand to a group they have no role for, is **held**:
      kept, never added anywhere, and removed only from their own

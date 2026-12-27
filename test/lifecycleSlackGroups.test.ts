@@ -67,6 +67,7 @@ function student(
     roles: ["Student"],
     mentor: null,
     student: {
+      graduationYear: null,
       row: 2,
       schoolEmail: `${personId.toLowerCase()}@school.example`,
       slackUserId: null,
@@ -112,7 +113,7 @@ function plan(
 const ids = (ms: { personId: string | null }[]) => ms.map((m) => m.personId);
 
 describe("planning a Slack copy: joining by Apply, leaving waits", () => {
-  it("copies the five groups the design names, by handle", () => {
+  it("copies the five groups the design names and the four grades, by handle", () => {
     assert.deepEqual(
       SLACK_COPIES.map((c) => [c, SLACK_GROUP_IDS[c].handle]),
       [
@@ -121,6 +122,10 @@ describe("planning a Slack copy: joining by Apply, leaving waits", () => {
         ["grp-student-leads", "student-leads"],
         ["grp-mentor-leads", "mentor-leads"],
         ["grp-ra", "ra-adults"],
+        ["grade-12", "seniors"],
+        ["grade-11", "juniors"],
+        ["grade-10", "sophomores"],
+        ["grade-9", "freshmen"],
       ]
     );
   });

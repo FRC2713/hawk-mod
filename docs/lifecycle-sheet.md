@@ -184,7 +184,7 @@ Current header order (A→S). Medical notes are in `People`, not here:
 | School Student ID (optional)        |           |                                                                                                                 |
 | School Email                        |           |                                                                                                                 |
 | Slack User ID                       |           | Normally filled in by hawk-mod; may be typed in when needed (see Section 2)                                     |
-| Graduation Year                     |           |                                                                                                                 |
+| Graduation Year                     | Year      | Four digits (`2028`): the June they graduate. hawk-mod reads it for the grade Slack groups (@seniors…@freshmen) |
 | Race/Ethnicity                      | Free text | Deliberately not a dropdown — self-identification, not forced categories                                        |
 | Primary Language at Home            | Free text |                                                                                                                 |
 | Highest Education Level at Home     | Free text |                                                                                                                 |

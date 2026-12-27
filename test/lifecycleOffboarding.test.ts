@@ -70,6 +70,7 @@ function student(personId: string, extra: Extra = {}): SheetPerson {
     roles: extra.roles ?? ["Student"],
     mentor: null,
     student: {
+      graduationYear: null,
       row: 2,
       schoolEmail:
         extra.schoolEmail === undefined
@@ -362,6 +363,7 @@ describe("offboarding: Slack accounts", () => {
     const former: SheetPerson = {
       ...mentor("P0004"),
       student: {
+        graduationYear: null,
         row: 3,
         schoolEmail: "p0004@school.example",
         slackUserId: null,
