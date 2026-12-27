@@ -76,25 +76,34 @@ Not data — a single column of plain-text paragraphs (one per row) explaining t
 
 ### `People` (PK: `Person ID`, one row per human, ever)
 
-| Column                         | Notes                                                                         |
-| ------------------------------ | ----------------------------------------------------------------------------- |
-| Person ID                      | `P####`, primary key                                                          |
-| Legal First Name               |                                                                               |
-| Preferred First Name           |                                                                               |
-| Legal Last Name                |                                                                               |
-| Cell Phone                     |                                                                               |
-| Personal Email                 |                                                                               |
-| Mailing Address                |                                                                               |
-| Pronouns                       | Dropdown (`Reference_Lists!I`)                                                |
-| Food Allergies / Requirements  | Free text                                                                     |
-| Employer                       | Free text                                                                     |
-| Gender Identity                | Free text (self-identified, not a dropdown)                                   |
-| Shirt Size                     | Dropdown (`Reference_Lists!H`)                                                |
-| Birthday                       | Date                                                                          |
-| Physical Accommodations Needed | Free text                                                                     |
-| Rookie Year                    | The FIRST season year of the person's first season on the team, in _any_ role |
-| Active/Inactive                | Dropdown (`Reference_Lists!D`)                                                |
-| Status Changed Date            | Date — updated whenever Active/Inactive changes                               |
+| Column                         | Notes                                                                                                                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Person ID                      | `P####`, primary key                                                                                                                                                    |
+| Legal First Name               |                                                                                                                                                                         |
+| Preferred First Name           |                                                                                                                                                                         |
+| Legal Middle Name              | As on their ID; used to book flights                                                                                                                                    |
+| Legal Last Name                |                                                                                                                                                                         |
+| Legal Suffix                   | As on their ID, such as `Jr.` or `III`; used to book flights                                                                                                            |
+| Cell Phone                     |                                                                                                                                                                         |
+| Personal Email                 |                                                                                                                                                                         |
+| Mailing Address                |                                                                                                                                                                         |
+| Pronouns                       | Dropdown (`Reference_Lists!I`)                                                                                                                                          |
+| Food Allergies / Requirements  | Free text                                                                                                                                                               |
+| Medical / Special Needs Notes  | Free text, for any role. Food needs with no medical detail stay in the column before this one                                                                           |
+| Employer                       | Free text                                                                                                                                                               |
+| Gender on ID                   | As shown on their ID, used only to book flights. Never copied to or from `Gender Identity`                                                                              |
+| Gender Identity                | Free text (self-identified, not a dropdown)                                                                                                                             |
+| Shirt Size                     | Dropdown (`Reference_Lists!H`)                                                                                                                                          |
+| Birthday                       | Date                                                                                                                                                                    |
+| Physical Accommodations Needed | Free text                                                                                                                                                               |
+| FIRST Rookie Season            | Dropdown (`Reference_Lists!J`). Their first season in FIRST, in any program (FLL, FTC, FRC) or role                                                                     |
+| Season Joined FRC Team         | Dropdown (`Reference_Lists!J`). Their first season on this team, in _any_ role. Often the same as `FIRST Rookie Season`, but later for someone who did FLL or FTC first |
+| Room Preference                | Free text. Hotel room choice for overnight trips                                                                                                                        |
+| Room Notes                     | Free text. Who they would like to share with, and other room needs                                                                                                      |
+| Active/Inactive                | Dropdown (`Reference_Lists!D`)                                                                                                                                          |
+| Status Changed Date            | Date — updated whenever Active/Inactive changes                                                                                                                         |
+
+**Seasons** are written `YYYY-YY`, so someone who starts in fall 2026 or spring 2027 is `2026-27`. Both season columns are formatted as plain text: Google Sheets would otherwise read a season like `2011-12` as a date.
 
 Emergency contact info is intentionally **not** on this tab — see `Emergency_Contacts`.
 
@@ -116,16 +125,16 @@ A person can have multiple rows (multiple roles). Roles are additive/historical 
 
 ### `Emergency_Contacts` (PK: `Person ID`, one row per contact — applies to every human, any role)
 
-| Column             | Notes                                                                                                       |
-| ------------------ | ----------------------------------------------------------------------------------------------------------- |
-| Person ID          | Whose contact this is                                                                                       |
-| Contact First Name |                                                                                                             |
-| Contact Last Name  |                                                                                                             |
-| Cell Phone         |                                                                                                             |
-| Email              |                                                                                                             |
-| Relationship       | Dropdown (`Reference_Lists!C`): `Parent/Guardian`, `Grandparent`, `Spouse`, `Sibling`, `Friend`, `Other`    |
-| Rank               | Integer; `1` = primary contact (called first). `99` = on file but not to be contacted.                      |
-| CORI Expiry        | Date. Any contact, though mostly parents. September 1 after the third school year of the check (Section 2). |
+| Column             | Notes                                                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Person ID          | Whose contact this is                                                                                                                                                           |
+| Contact First Name |                                                                                                                                                                                 |
+| Contact Last Name  |                                                                                                                                                                                 |
+| Cell Phone         |                                                                                                                                                                                 |
+| Email              |                                                                                                                                                                                 |
+| Relationship       | Dropdown (`Reference_Lists!C`): `Parent/Guardian`, `Grandparent`, `Spouse`, `Sibling`, `Friend`, `Other`, `Step-parent`. Only `Parent/Guardian` puts a contact on `grp-parents` |
+| Rank               | Integer; `1` = primary contact (called first). `99` = on file but not to be contacted.                                                                                          |
+| CORI Expiry        | Date. Any contact, though mostly parents. September 1 after the third school year of the check (Section 2).                                                                     |
 
 For a **student**, a `Parent/Guardian` contact whose `Rank` is not `99` is on `grp-parents` while the student is Active. hawk-mod reads only `Person ID`, `Email`, `Relationship`, `Rank` and `CORI Expiry` here — never a contact's name or phone.
 
@@ -167,30 +176,29 @@ Only add a row for someone who is actually granted a delegated admin role — mo
 
 ### `Student_Details` (PK: `Person ID`, one row per student)
 
-Current header order (A→T):
+Current header order (A→S). Medical notes are in `People`, not here:
 
-| Column                                     | Type      | Notes                                                                                                           |
-| ------------------------------------------ | --------- | --------------------------------------------------------------------------------------------------------------- |
-| Person ID                                  |           |                                                                                                                 |
-| School Student ID (optional)               |           |                                                                                                                 |
-| School Email                               |           |                                                                                                                 |
-| Slack User ID                              |           | Normally filled in by hawk-mod; may be typed in when needed (see Section 2)                                     |
-| Graduation Year                            |           |                                                                                                                 |
-| Additional Notes (medical / special needs) | Free text |                                                                                                                 |
-| Race/Ethnicity                             | Free text | Deliberately not a dropdown — self-identification, not forced categories                                        |
-| Primary Language at Home                   | Free text |                                                                                                                 |
-| Highest Education Level at Home            | Free text |                                                                                                                 |
-| How Heard About RHR                        | Free text |                                                                                                                 |
-| Other Extracurriculars                     | Free text |                                                                                                                 |
-| Student Lead (Y/N)                         | Dropdown  | `Reference_Lists!E`; default N                                                                                  |
-| Slack Consent Expiry                       | Date      | Annual form                                                                                                     |
-| Annual Field Trip Form Expiry              | Date      | Annual form                                                                                                     |
-| FIRST Account Completed                    | Date      | One-time — completion date, not an expiry                                                                       |
-| FIRST Consent Form Expiry                  | Date      | Annual form                                                                                                     |
-| Melrose Media Release Expiry               | Date      | Annual form; **exception:** literal `N/A` allowed if the student isn't in Melrose schools                       |
-| RHR Media Release Expiry                   | Date      |                                                                                                                 |
-| Media Release Scope                        | Dropdown  | `Reference_Lists!F` — same three options as `Mentor_Details`                                                    |
-| Parent Employer (Potential Sponsor)        | Free text | Only filled in if the intake form names an employer a parent thinks might sponsor the team; blank if none given |
+| Column                              | Type      | Notes                                                                                                           |
+| ----------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------- |
+| Person ID                           |           |                                                                                                                 |
+| School Student ID (optional)        |           |                                                                                                                 |
+| School Email                        |           |                                                                                                                 |
+| Slack User ID                       |           | Normally filled in by hawk-mod; may be typed in when needed (see Section 2)                                     |
+| Graduation Year                     |           |                                                                                                                 |
+| Race/Ethnicity                      | Free text | Deliberately not a dropdown — self-identification, not forced categories                                        |
+| Primary Language at Home            | Free text |                                                                                                                 |
+| Highest Education Level at Home     | Free text |                                                                                                                 |
+| How Heard About RHR                 | Free text |                                                                                                                 |
+| Other Extracurriculars              | Free text |                                                                                                                 |
+| Student Lead (Y/N)                  | Dropdown  | `Reference_Lists!E`; default N                                                                                  |
+| Slack Consent Expiry                | Date      | Annual form                                                                                                     |
+| Annual Field Trip Form Expiry       | Date      | Annual form                                                                                                     |
+| FIRST Account Completed             | Date      | One-time — completion date, not an expiry                                                                       |
+| FIRST Consent Form Expiry           | Date      | Annual form                                                                                                     |
+| Melrose Media Release Expiry        | Date      | Annual form; **exception:** literal `N/A` allowed if the student isn't in Melrose schools                       |
+| RHR Media Release Expiry            | Date      |                                                                                                                 |
+| Media Release Scope                 | Dropdown  | `Reference_Lists!F` — same three options as `Mentor_Details`                                                    |
+| Parent Employer (Potential Sponsor) | Free text | Only filled in if the intake form names an employer a parent thinks might sponsor the team; blank if none given |
 
 Date columns (`Slack Consent Expiry`, `Annual Field Trip Form Expiry`, `FIRST Account Completed`, `FIRST Consent Form Expiry`, `Melrose Media Release Expiry`, `RHR Media Release Expiry`) carry `yyyy-mm-dd` formatting; most carry "is valid date" validation (show-a-warning style, not reject).
 
@@ -229,17 +237,18 @@ Also left blank at intake, populated per survey cycle.
 
 One column per dropdown, values top-to-bottom. This is the **only** place free-text-turned-dropdown values are added; nothing else in the sheet should ever have a validated column populated with a value that isn't first listed here.
 
-| Column                       | Backs                                                   | Values                                                                                                                                                                                                   |
-| ---------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A — Roles                    | `People_Roles.Role`                                     | Mentor, Volunteer, Alumni, Student                                                                                                                                                                       |
-| B — Admin Roles              | `Mentor_Admin_Roles.Admin Role`                         | Groups Admin, Help Desk Admin                                                                                                                                                                            |
-| C — Relationship             | `Emergency_Contacts.Relationship`                       | Parent/Guardian, Grandparent, Spouse, Sibling, Friend, Other                                                                                                                                             |
-| D — Active/Inactive          | `People.Active/Inactive`                                | Active, Inactive                                                                                                                                                                                         |
-| E — Y/N                      | Mentor Lead, RA, Rostered on 2713, Student Lead columns | Y, N                                                                                                                                                                                                     |
-| F — Media Release Scope      | `Mentor_Details`/`Student_Details`.Media Release Scope  | No recognizable image of me; Any image as long as I am not named; Any image containing me (unrestricted)                                                                                                 |
-| G — Skills / Interests       | `People_Skills.Skill / Interest`                        | CAD; Machining & Fabrication; Electronics; Software; Game Strategy; Documentation; Mechanical Robot Design and Build; Finance & Treasurer; Fundraising & Grant Writing; Marketing & Outreach; Multimedia |
-| H — Shirt Size               | `People.Shirt Size`                                     | XS, S, M, L, XL, 2XL, 3XL                                                                                                                                                                                |
-| I — Pronouns (if a dropdown) | `People.Pronouns`                                       | he/him, she/her, they/them, she/they, he/they, any                                                                                                                                                       |
+| Column                       | Backs                                                         | Values                                                                                                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A — Roles                    | `People_Roles.Role`                                           | Mentor, Volunteer, Alumni, Student                                                                                                                                                                       |
+| B — Admin Roles              | `Mentor_Admin_Roles.Admin Role`                               | Groups Admin, Help Desk Admin                                                                                                                                                                            |
+| C — Relationship             | `Emergency_Contacts.Relationship`                             | Parent/Guardian, Grandparent, Spouse, Sibling, Friend, Other, Step-parent                                                                                                                                |
+| D — Active/Inactive          | `People.Active/Inactive`                                      | Active, Inactive                                                                                                                                                                                         |
+| E — Y/N                      | Mentor Lead, RA, Rostered on 2713, Student Lead columns       | Y, N                                                                                                                                                                                                     |
+| F — Media Release Scope      | `Mentor_Details`/`Student_Details`.Media Release Scope        | No recognizable image of me; Any image as long as I am not named; Any image containing me (unrestricted)                                                                                                 |
+| G — Skills / Interests       | `People_Skills.Skill / Interest`                              | CAD; Machining & Fabrication; Electronics; Software; Game Strategy; Documentation; Mechanical Robot Design and Build; Finance & Treasurer; Fundraising & Grant Writing; Marketing & Outreach; Multimedia |
+| H — Shirt Size               | `People.Shirt Size`                                           | XS, S, M, L, XL, 2XL, 3XL                                                                                                                                                                                |
+| I — Pronouns (if a dropdown) | `People.Pronouns`                                             | he/him, she/her, they/them, she/they, he/they, any                                                                                                                                                       |
+| J — Season                   | `People.FIRST Rookie Season`, `People.Season Joined FRC Team` | `1991-92` (FRC's first season) to `2026-27`, oldest first, as plain text. Add each new season at the bottom every summer                                                                                 |
 
 ---
 
@@ -251,7 +260,7 @@ One column per dropdown, values top-to-bottom. This is the **only** place free-t
 
 1. Check `People` for an existing match (name/email) first — this person may already exist under another role.
 2. Generate the next `Person ID` per the ID rule in Section 2.
-3. Add one row to `People` with contact/demographic info and `Rookie Year` (their first season on the team). Set `Active/Inactive = Active` and `Status Changed Date = today`.
+3. Add one row to `People` with contact/demographic info, any medical notes, `FIRST Rookie Season` (first season in FIRST, any program) and `Season Joined FRC Team` (first season on this team). Set `Active/Inactive = Active` and `Status Changed Date = today`.
 4. Add one row to `People_Roles`: `Role = Student`.
 5. Add one row to `Student_Details` with the school/demographic fields from the form. `Student Lead (Y/N)` defaults to `N` unless told otherwise. Leave form-status columns blank until each form is actually returned, then enter its expiry date (annual forms) or completion date (`FIRST Account Completed`). Enter `N/A` in `Melrose Media Release Expiry` if the student isn't in Melrose schools. Set `Media Release Scope` from what the family selected. If a parent's employer is named as a possible sponsor, record it in `Parent Employer (Potential Sponsor)`; otherwise leave blank.
 6. Add one row to `Emergency_Contacts` per caregiver on the form (at least one), with `Relationship` and `Rank` (`Rank 1` = primary contact, called first). If the caregiver is already listed under someone else (a sibling, say) and has a `CORI Expiry` there, copy the same date onto the new row.
@@ -261,7 +270,7 @@ One column per dropdown, values top-to-bottom. This is the **only** place free-t
 ### New mentor
 
 1. Check `People` first — a returning alum or former student becoming a mentor should get a new _role_ row, not a new `Person ID`.
-2. If genuinely new, generate the next `Person ID` and add a `People` row, including `Rookie Year`. Emergency contact info for mentors goes in `Emergency_Contacts`, not on the `People` row.
+2. If genuinely new, generate the next `Person ID` and add a `People` row, including `FIRST Rookie Season` and `Season Joined FRC Team`. Emergency contact info for mentors goes in `Emergency_Contacts`, not on the `People` row.
 3. Add a `People_Roles` row: `Role = Mentor`.
 4. Agree the mentor's `@redhawkrobotics.org` address with them (not everyone wants `firstname@`), and add a `Mentor_Details` row with it as `RHR Email`. hawk-mod then asks, in the onboarding channel, for a Super Admin to create the Google account at that address; the request closes once the account exists. If the address is not agreed yet, leave `RHR Email` blank and hawk-mod asks for both. Fill in each requirement date as it's completed (blank = not started yet): `YPT Expiry`, `Background Screening Expiry`, `CORI Expiry`, `Consent & Release Expiry`, `Data Privacy Expiry` (each copied from FIRST or the state, except `CORI Expiry`, which follows the school-year rule in Section 2), and `Mentor Ready Completed` (the date the badge was earned). `RHR Media Release Completed` is the date the one-time form was done; set `Media Release Scope` from what they selected on that form. Set `Mentor Lead (Y/N)` and `RA (Y/N)` — both default to `N` unless told otherwise; `RA` is a manual judgment call, not derived from anything else. Leave `Slack User ID` blank — hawk-mod fills it in. Set `Rostered on 2713 (Y/N)` to `Y` once they appear on Team 2713's roster in FIRST Inspires, `N` if you've checked and they aren't, and leave it blank until someone has checked. The mentor joins Google Groups and is invited to Slack only once their CORI is current; hawk-mod posts the invite request then.
 5. Only add a `Mentor_Admin_Roles` row if they're granted a delegated admin role — most mentors don't get one.
