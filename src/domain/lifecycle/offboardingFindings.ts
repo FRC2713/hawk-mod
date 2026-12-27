@@ -4,14 +4,16 @@ import {
   leavingWhy,
   type FunctionalAdmin,
   type Leaver,
+  type MentorPersonalAddress,
   type OffboardingReason,
   type Outsider,
   type UnaccountedAccount,
+  type UntrackedMembership,
 } from "./offboarding.js";
 
 /**
  * Step 7's alerts, worded purely from the plan (docs/lifecycle-sync.md,
- * "Leaving the team"). Four kinds, all in the alert channel:
+ * "Leaving the team"). Five kinds, all in the alert channel:
  *
  * - `offboarding_accounts`: one per person leaving with an account left —
  *   **Suspend Google account** while their Google account is active and holds
@@ -28,6 +30,9 @@ import {
  * - `group_outsider`: an address the sheet does not have, in a group the
  *   sheet does not compute. A warning, never a removal: those groups can
  *   hold outside collaborators (decided 2026-09-29).
+ * - `mentor_personal_address`: a mentor in such a group by Personal Email
+ *   (#100). A kind of its own, so that an address acknowledged as an outside
+ *   collaborator's cannot keep it quiet once it is on a mentor's row.
  *
  * A summary names a Person ID and name, and a Google account in full — every
  * one is an adult's team account — but an outsider's address only partly
@@ -39,6 +44,7 @@ export const OFFBOARDING_ACCOUNTS = "offboarding_accounts" as const;
 export const GOOGLE_ACCOUNT_UNKNOWN = "google_account_unknown" as const;
 export const FUNCTIONAL_ACCOUNT_ADMIN = "functional_account_admin" as const;
 export const GROUP_OUTSIDER = "group_outsider" as const;
+export const MENTOR_PERSONAL_ADDRESS = "mentor_personal_address" as const;
 
 /** What an accounts alert records, for its button and for the click. */
 export type AccountsDetail = {
@@ -150,6 +156,45 @@ const ROLE: Record<Outsider["role"], string> = {
   MEMBER: "",
 };
 
+/** `a`, `a and b`, `a, b and c`: each group once, with a role worth saying. */
+function groupList(where: readonly UntrackedMembership[]): string {
+  const groups = [
+    ...new Set(where.map((o) => `${o.groupName}${ROLE[o.role]}`)),
+  ];
+  return groups.length === 1
+    ? groups[0]!
+    : `${groups.slice(0, -1).join(", ")} and ${groups.at(-1)}`;
+}
+
+const groupDetail = (where: readonly UntrackedMembership[]) =>
+  where.map((o) => ({
+    groupId: o.groupId,
+    groupName: o.groupName,
+    role: o.role,
+  }));
+
+/** One warning per mentor, naming every group their Personal Email is in. */
+export function mentorPersonalAddressFinding(
+  m: MentorPersonalAddress
+): NewFinding {
+  return {
+    kind: MENTOR_PERSONAL_ADDRESS,
+    dedupeKey: `${MENTOR_PERSONAL_ADDRESS}:${m.personId}`,
+    severity: "warn",
+    subjectRef: m.personId,
+    summary:
+      `${m.personId} ${m.name}, a mentor, is in ${groupList(m.groups)} under ` +
+      `their Personal Email (${maskAddress(m.groups[0]!.address)}). ` +
+      (m.status === "active"
+        ? `Mentors use their Official Email in groups: add that address if ` +
+          `it is not there, then take the personal one out.`
+        : `They are not Active on the lifecycle sheet: if they have left, ` +
+          `take it out.`) +
+      ` Once that is done, this closes on its own. Nothing was removed.`,
+    detail: { personId: m.personId, groups: groupDetail(m.groups) },
+  };
+}
+
 /** One warning per address, naming every group it is in. */
 export function groupOutsiderFindings(
   outsiders: readonly Outsider[]
@@ -161,11 +206,6 @@ export function groupOutsiderFindings(
   return [...byAddress.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([address, where]) => {
-      const groups = where.map((o) => `${o.groupName}${ROLE[o.role]}`);
-      const list =
-        groups.length === 1
-          ? groups[0]
-          : `${groups.slice(0, -1).join(", ")} and ${groups.at(-1)}`;
       return {
         kind: GROUP_OUTSIDER,
         // The whole address is the identity, as for an unplaceable held
@@ -175,16 +215,10 @@ export function groupOutsiderFindings(
         subjectRef: maskAddress(address),
         summary:
           `An address the lifecycle sheet does not account for, ` +
-          `${maskAddress(address)}, is in ${list}. If it is someone's, put ` +
+          `${maskAddress(address)}, is in ${groupList(where)}. If it is someone's, put ` +
           `it on their row; if it is an outside collaborator, acknowledge ` +
           `this. Nothing was removed.`,
-        detail: {
-          groups: where.map((o) => ({
-            groupId: o.groupId,
-            groupName: o.groupName,
-            role: o.role,
-          })),
-        },
+        detail: { groups: groupDetail(where) },
       };
     });
 }

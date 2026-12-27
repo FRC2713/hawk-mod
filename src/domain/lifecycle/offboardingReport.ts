@@ -184,6 +184,17 @@ export function formatOffboarding(opts: {
     for (const o of un.outsiders) {
       lines.push(`  ${o.groupName}: ${maskAddress(o.address)}${ROLE[o.role]}`);
     }
+    lines.push(
+      "",
+      `Mentors in those groups under their Personal Email: ` +
+        `${un.mentors.length} (each mentor is one warning; nobody is removed)`
+    );
+    for (const m of un.mentors) {
+      const where = m.groups.map((g) => `${g.groupName}${ROLE[g.role]}`);
+      lines.push(
+        `  ${labelOf(opts.labels, m.personId, m.name)}: ${where.join(", ")}`
+      );
+    }
   }
 
   if (!("error" in opts.groups)) {

@@ -385,7 +385,9 @@ request. Remove from groups reaches every group in the Workspace, not just the
 nine the sheet computes (`leaversInOtherGroups` in `lifecycle/run.ts`), owners
 and managers included. An address the sheet does not have in one of those
 other groups (`group_outsider`), and an active Google account no address on
-the sheet reaches (`google_account_unknown`), are warnings, never removals. A
+the sheet reaches (`google_account_unknown`), are warnings, never removals; so
+is a mentor in one of those groups by Personal Email
+(`mentor_personal_address`, one per mentor, #100). A
 mentor's or Functional Account's Personal Email never accounts for a Google
 account; only their Official Email does. A Google account that belongs to the team and not to one person
 goes on the sheet with the role **Functional Account**, its address in

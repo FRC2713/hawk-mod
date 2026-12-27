@@ -64,6 +64,8 @@ export const FINDING_KINDS = [
   "functional_account_admin",
   /** An address the sheet does not have, in a group it does not compute. */
   "group_outsider",
+  /** A mentor's Personal Email in a group the sheet does not compute. */
+  "mentor_personal_address",
 ] as const;
 
 export type FindingKind = (typeof FINDING_KINDS)[number];
