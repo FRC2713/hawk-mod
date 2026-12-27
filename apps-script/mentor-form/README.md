@@ -176,6 +176,8 @@ that leaves most of an hour to check.
 
 ### Reading the review tab
 
+- **Mentors are found by email**: `Official Email` or `Personal Email`, both on
+  **People**. The script never changes `Official Email` or `Slack User ID`.
 - **Ticked** means the cell is blank and the answer is clean. Replacing
   something, or anything flagged, is always left for you.
 - **Read by hawk-mod: Yes** means Slack and Google Groups may follow it within

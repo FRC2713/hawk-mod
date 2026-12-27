@@ -173,9 +173,9 @@ describe("mentor form: the script itself", () => {
       ["People", "Status Changed Date"],
       ["People", "Gender Identity"],
       ["People", "Person ID"],
+      ["People", "Official Email"],
+      ["People", "Slack User ID"],
       ["People_Roles", "Role"],
-      ["Mentor_Details", "RHR Email"],
-      ["Mentor_Details", "Slack User ID"],
       ["Mentor_Details", "Mentor Lead (Y/N)"],
       ["Mentor_Details", "RA (Y/N)"],
       ["Mentor_Details", "CORI Expiry"],
@@ -272,6 +272,70 @@ describe("mentor form: matching", () => {
         ],
       ]
     );
+  });
+
+  it("finds a mentor by Official Email or Personal Email", () => {
+    for (const held of ["Official Email", "Personal Email"]) {
+      const w = setUp({ responses: false });
+      const people = w.sheet.tab("People");
+      people.type(0, "Official Email", "");
+      people.type(0, "Personal Email", "");
+      people.type(0, held, "Ada.New@rhr-test.example");
+      answer(w, { accountEmail: "ada.new@rhr-test.example" });
+      w.script.buildReview();
+      assert.equal(w.form.tab("Unmatched").records().length, 0, held);
+      assert.ok(review(w).every((r) => r["Person ID"] === "P0004"));
+      assert.ok(review(w).length > 0, held);
+    }
+  });
+
+  it("needs no RHR Email column, and ignores one still there", () => {
+    const { LIFECYCLE_COLUMNS } = load(new FakeGoogle());
+    assert.ok(!Object.values(LIFECYCLE_COLUMNS).flat().includes("RHR Email"));
+    const w = setUp({ responses: false });
+    const details = w.sheet.tab("Mentor_Details");
+    assert.ok(!Object.keys(details.records()[0]!).includes("RHR Email"));
+    answer(w, {});
+    w.script.buildReview();
+    const without = review(w);
+    assert.ok(without.length > 0);
+
+    // The old column, pointing at somebody else, changes nothing.
+    details.getRange(1, 3).setValue("RHR Email");
+    details.type(1, "RHR Email", "ada@rhr-test.example");
+    w.script.buildReview();
+    assert.deepEqual(review(w), without);
+    untickAll(w);
+    answer(w, { accountEmail: "old@rhr-test.example" });
+    details.type(1, "RHR Email", "old@rhr-test.example");
+    w.script.buildReview();
+    assert.match(
+      String(w.form.tab("Unmatched").records()[0]!.Reason),
+      /Neither email address/
+    );
+  });
+
+  it("leaves Official Email and Slack User ID alone", () => {
+    const w = setUp();
+    const people = w.sheet.tab("People");
+    const at = people.getLastColumn() + 1;
+    people.getRange(1, at).setValue("Slack User ID");
+    people.type(0, "Slack User ID", "U0INVENTED");
+    const held = () =>
+      people.records().map((r) => [r["Official Email"], r["Slack User ID"]]);
+    const before = held();
+    w.script.buildReview();
+    review(w).forEach((r, i) => r["Write?"] === false && tick(w, i));
+    // Even when the review tab is edited to say so.
+    const tab = w.form.tab("Review");
+    tab.type(lineAt(w, "P0004", "Employer"), "Column", "Official Email");
+    tab.type(lineAt(w, "P0004", "Pronouns"), "Column", "Slack User ID");
+    w.script.writeTickedRows();
+    assert.deepEqual(held(), before);
+    assert.ok(review(w).some((r) => r.Status === "Written"));
+    for (const column of ["Official Email", "Slack User ID"]) {
+      assert.match(String(line(w, "P0004", column).Status), /^Skipped/);
+    }
   });
 
   it("uses the newest of several responses, and says so", () => {

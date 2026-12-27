@@ -39,6 +39,7 @@ const TEST_ROWS = {
       "Person ID": "P0004",
       "Legal First Name": "Ada",
       "Legal Last Name": "Example",
+      "Official Email": "ada@rhr-test.example",
       "Active/Inactive": "Active",
     },
     // Already filled in, differently, so everything should start unticked.
@@ -49,6 +50,7 @@ const TEST_ROWS = {
       "Legal Last Name": "Sample",
       "Cell Phone": "555-555-0105",
       "Personal Email": "ben.sample@gmail.com",
+      "Official Email": "ben@rhr-test.example",
       "Medical / Special Needs Notes": "Invented existing note",
       "Shirt Size": "M",
       "Active/Inactive": "Active",
@@ -58,6 +60,7 @@ const TEST_ROWS = {
       "Person ID": "P0006",
       "Legal First Name": "Cy",
       "Legal Last Name": "Oddity",
+      "Official Email": "cy@rhr-test.example",
       "Active/Inactive": "Active",
     },
     // Four people whose responses must not match.
@@ -73,6 +76,7 @@ const TEST_ROWS = {
       "Legal First Name": "Eli",
       "Legal Last Name": "Pupil",
       "Personal Email": "eli@example.com",
+      "Official Email": "eli@school-test.example",
       "Active/Inactive": "Active",
     },
     {
@@ -80,6 +84,7 @@ const TEST_ROWS = {
       "Legal First Name": "Fay",
       "Legal Last Name": "Double",
       "Personal Email": "fay@example.com",
+      "Official Email": "fay@rhr-test.example",
       "Active/Inactive": "Active",
     },
     {
@@ -87,6 +92,7 @@ const TEST_ROWS = {
       "Legal First Name": "Gus",
       "Legal Last Name": "Double",
       "Personal Email": "gus@example.com",
+      "Official Email": "gus@rhr-test.example",
       "Active/Inactive": "Active",
     },
   ],
@@ -101,17 +107,13 @@ const TEST_ROWS = {
     ["P0010", "Mentor"],
   ].map(([id, role]) => ({ "Person ID": id, Role: role })),
   Mentor_Details: [
-    ["P0004", "ada", ""],
-    ["P0005", "ben", "No recognizable image of me"],
-    ["P0006", "cy", ""],
-    ["P0007", "", ""],
-    ["P0009", "fay", ""],
-    ["P0010", "gus", ""],
-  ].map(([id, user, scope]) => ({
-    "Person ID": id,
-    "RHR Email": user && `${user}@rhr-test.example`,
-    "Media Release Scope": scope,
-  })),
+    ["P0004", ""],
+    ["P0005", "No recognizable image of me"],
+    ["P0006", ""],
+    ["P0007", ""],
+    ["P0009", ""],
+    ["P0010", ""],
+  ].map(([id, scope]) => ({ "Person ID": id, "Media Release Scope": scope })),
   Emergency_Contacts: [
     {
       "Person ID": "P0005",
@@ -242,7 +244,7 @@ const TEST_RESPONSES = [
   },
   {
     ...TEST_ANSWERS,
-    accountEmail: "eli@example.com",
+    accountEmail: "eli@school-test.example",
     legalFirst: "Eli",
     legalLast: "Pupil",
   },

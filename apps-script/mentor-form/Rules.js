@@ -64,6 +64,7 @@ const LIFECYCLE_COLUMNS = {
     "Legal Suffix",
     "Cell Phone",
     "Personal Email",
+    "Official Email",
     "Mailing Address",
     "Pronouns",
     "Food Allergies / Requirements",
@@ -80,7 +81,7 @@ const LIFECYCLE_COLUMNS = {
     "Active/Inactive",
   ],
   People_Roles: ["Person ID", "Role"],
-  Mentor_Details: ["Person ID", "RHR Email", "Media Release Scope"],
+  Mentor_Details: ["Person ID", "Media Release Scope"],
   Emergency_Contacts: [
     "Person ID",
     "Contact First Name",
@@ -454,7 +455,7 @@ function whyNot(personId, sheet) {
   return null;
 }
 
-/** Every Person ID an address leads to: RHR Email or Personal Email. */
+/** Every Person ID an address leads to: Official or Personal Email. */
 function peopleAt(address, sheet) {
   const key = mailKey(address);
   const ids = new Set();
@@ -467,7 +468,7 @@ function peopleAt(address, sheet) {
       }
     }
   };
-  look(sheet.Mentor_Details, "RHR Email");
+  look(sheet.People, "Official Email");
   look(sheet.People, "Personal Email");
   return ids;
 }

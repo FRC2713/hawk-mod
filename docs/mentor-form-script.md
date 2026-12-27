@@ -55,7 +55,7 @@ on the sheet, and an operator approves every value.
   header is missing or appears twice, stop before doing anything and say which.
   Header order in `lifecycle-sheet.md` can differ from the live sheet.
 - **A blank answer never clears a cell.**
-- **Never change** `Active/Inactive`, roles, `RHR Email`, `Slack User ID`,
+- **Never change** `Active/Inactive`, roles, `Official Email`, `Slack User ID`,
   `Mentor Lead`, `RA`, `Gender Identity`, or any expiry or completion date.
   The one date it may copy is a contact's `CORI Expiry`, as described below.
 
@@ -86,9 +86,11 @@ history already shows who made each change.
 ### Matching a response to a person
 
 1. Take the form's `Email Address` and `Personal email`.
-2. Compare them with `Mentor_Details: RHR Email` and `People: Personal Email`,
+2. Compare them with `Official Email` and `Personal Email`, both on `People`,
    using the same rule as `addressKey` in
-   [`address.ts`](../src/domain/lifecycle/address.ts).
+   [`address.ts`](../src/domain/lifecycle/address.ts). `RHR Email` on
+   `Mentor_Details` is not used: `Official Email` replaces it
+   ([#100](https://github.com/FRC2713/hawk-mod/issues/100)).
 3. It is a match only if every hit leads to **one** Person ID, and that person
    has a `Mentor` row in `People_Roles`.
 4. Two different people, no hit, no Mentor role, or `Inactive`: list it as
