@@ -249,6 +249,22 @@ function fromList(text, list) {
   return list.find((v) => fold(v) === fold(text));
 }
 
+/**
+ * Answers that mean an option the sheet words differently. The list had
+ * `Spouse` until it became `Spouse/Partner`, and answers given before then
+ * still say so. Used only when the answer itself is not on the list, and only
+ * when the option is, so the script works before and after the rename.
+ */
+const RELATIONSHIP_ALIASES = {
+  spouse: "Spouse/Partner",
+  partner: "Spouse/Partner",
+};
+
+function relationshipFrom(text, list) {
+  const alias = RELATIONSHIP_ALIASES[fold(text)];
+  return fromList(text, list) || (alias && fromList(alias, list));
+}
+
 // -------------------------------------------------------------- seasons
 
 /** The season starting in `year`: 2011 is `2011-12`. */
@@ -324,7 +340,7 @@ function convert(kind, cell, lists, today) {
       : { next: text, flag: "Not on the dropdown list" };
   }
   if (kind === "relationship") {
-    const listed = fromList(text, lists.relationship);
+    const listed = relationshipFrom(text, lists.relationship);
     return listed
       ? { next: listed, flag: "" }
       : { next: "Other", flag: `They wrote: ${text}` };

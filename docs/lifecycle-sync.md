@@ -263,7 +263,7 @@ is the `Email` of every `Emergency_Contacts` row where:
 - the row's Person ID is an **Active Student** — `Emergency_Contacts` covers
   every person, so a mentor's own parent, also `Parent/Guardian`, must not
   land in `grp-parents`;
-- `Relationship` is `Parent/Guardian` — not `Grandparent`, `Spouse`,
+- `Relationship` is `Parent/Guardian` — not `Grandparent`, `Spouse/Partner`,
   `Sibling`, `Friend` or `Other`;
 - `Rank` is not `99`, which the sheet defines as "on file but not to be
   contacted" — a mailing list is contact (decided 2026-09-27).

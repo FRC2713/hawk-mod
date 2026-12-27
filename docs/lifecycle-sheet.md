@@ -140,16 +140,16 @@ A person can have multiple rows (multiple roles). Roles are additive/historical 
 
 ### `Emergency_Contacts` (PK: `Person ID`, one row per contact — applies to every human, any role)
 
-| Column             | Notes                                                                                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Person ID          | Whose contact this is                                                                                                                                                           |
-| Contact First Name |                                                                                                                                                                                 |
-| Contact Last Name  |                                                                                                                                                                                 |
-| Cell Phone         |                                                                                                                                                                                 |
-| Email              |                                                                                                                                                                                 |
-| Relationship       | Dropdown (`Reference_Lists!C`): `Parent/Guardian`, `Grandparent`, `Spouse`, `Sibling`, `Friend`, `Other`, `Step-parent`. Only `Parent/Guardian` puts a contact on `grp-parents` |
-| Rank               | Integer; `1` = primary contact (called first). `99` = on file but not to be contacted.                                                                                          |
-| CORI Expiry        | Date. Any contact, though mostly parents. September 1 after the third school year of the check (Section 2).                                                                     |
+| Column             | Notes                                                                                                                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Person ID          | Whose contact this is                                                                                                                                                                   |
+| Contact First Name |                                                                                                                                                                                         |
+| Contact Last Name  |                                                                                                                                                                                         |
+| Cell Phone         |                                                                                                                                                                                         |
+| Email              |                                                                                                                                                                                         |
+| Relationship       | Dropdown (`Reference_Lists!C`): `Parent/Guardian`, `Grandparent`, `Spouse/Partner`, `Sibling`, `Friend`, `Other`, `Step-parent`. Only `Parent/Guardian` puts a contact on `grp-parents` |
+| Rank               | Integer; `1` = primary contact (called first). `99` = on file but not to be contacted.                                                                                                  |
+| CORI Expiry        | Date. Any contact, though mostly parents. September 1 after the third school year of the check (Section 2).                                                                             |
 
 For a **student**, a `Parent/Guardian` contact whose `Rank` is not `99` is on `grp-parents` while the student is Active. hawk-mod reads only `Person ID`, `Email`, `Relationship`, `Rank` and `CORI Expiry` here — never a contact's name or phone.
 
@@ -256,7 +256,7 @@ One column per dropdown, values top-to-bottom. This is the **only** place free-t
 | ---------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A — Roles                    | `People_Roles.Role`                                           | Mentor, Volunteer, Alumni, Student, Functional Account                                                                                                                                                   |
 | B — Admin Roles              | `Mentor_Admin_Roles.Admin Role`                               | Groups Admin, Help Desk Admin                                                                                                                                                                            |
-| C — Relationship             | `Emergency_Contacts.Relationship`                             | Parent/Guardian, Grandparent, Spouse, Sibling, Friend, Other, Step-parent                                                                                                                                |
+| C — Relationship             | `Emergency_Contacts.Relationship`                             | Parent/Guardian, Grandparent, Spouse/Partner, Sibling, Friend, Other, Step-parent                                                                                                                        |
 | D — Active/Inactive          | `People.Active/Inactive`                                      | Active, Inactive                                                                                                                                                                                         |
 | E — Y/N                      | Mentor Lead, RA, Rostered on 2713, Student Lead columns       | Y, N                                                                                                                                                                                                     |
 | F — Media Release Scope      | `Mentor_Details`/`Student_Details`.Media Release Scope        | No recognizable image of me; Any image as long as I am not named; Any image containing me (unrestricted)                                                                                                 |

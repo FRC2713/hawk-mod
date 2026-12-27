@@ -9,7 +9,7 @@ const TEST_LISTS = {
   Relationship: [
     "Parent/Guardian",
     "Grandparent",
-    "Spouse",
+    "Spouse/Partner",
     "Sibling",
     "Friend",
     "Other",
@@ -121,7 +121,7 @@ const TEST_ROWS = {
       "Contact Last Name": "Sample",
       "Cell Phone": "555-555-0150",
       Email: "hal@example.com",
-      Relationship: "Spouse",
+      Relationship: "Spouse/Partner",
       Rank: 1,
     },
     {
