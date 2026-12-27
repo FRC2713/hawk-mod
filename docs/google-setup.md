@@ -95,7 +95,7 @@ before loosening it, and we'll switch the sheet read to impersonation from Part
 ### 6. Tell hawk-mod where things are
 
 hawk-mod needs two values: the key, and the sheet's ID. The sheet ID is the long
-part of its URL: `https://docs.google.com/spreadsheets/d/`**`173wwf6y…cBjo`**`/edit`.
+part of its URL: `https://docs.google.com/spreadsheets/d/`**`your-sheet-id`**`/edit`.
 
 **In production** nothing is put on the server by hand. hawk_suite's Deploy
 workflow renders the server's `.env` from GitHub, so both values go into
@@ -120,7 +120,7 @@ workflow renders the server's `.env` from GitHub, so both values go into
 **From a laptop checkout**, for testing, point at the key file instead:
 
 ```bash
-GOOGLE_SERVICE_ACCOUNT_KEY_FILE=~/secrets/hawk-mod-google.json LIFECYCLE_SHEET_ID=173wwf6yNjvHQY_Vw--9MQzNb_1Irk_I2lyBe3whcBjo npm run cli -- lifecycle plan
+GOOGLE_SERVICE_ACCOUNT_KEY_FILE=~/secrets/hawk-mod-google.json LIFECYCLE_SHEET_ID=your-sheet-id npm run cli -- lifecycle plan
 ```
 
 ### 7. Check it
