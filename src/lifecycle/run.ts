@@ -33,6 +33,11 @@ import {
 } from "../domain/lifecycle/onboarding.js";
 import { formatOnboarding } from "../domain/lifecycle/onboardingReport.js";
 import {
+  MENTOR_SLACK_ADDRESS,
+  mentorSlackAddressFinding,
+  mentorsOnAnotherAddress,
+} from "../domain/lifecycle/slackAddress.js";
+import {
   isTrackedGroup,
   planOffboarding,
   functionalAccounts,
@@ -1541,6 +1546,14 @@ async function readOnboardingInputs(slack: WebClient) {
     directory,
     directoryError,
     withoutCori,
+    otherAddress: mentorsOnAnotherAddress(
+      parsed.people,
+      users.map((u) => ({
+        id: u.id,
+        email: u.email,
+        deactivated: u.isDeleted,
+      }))
+    ),
     labels: personLabels(parsed.people),
   };
 }
@@ -1552,8 +1565,16 @@ async function readOnboardingInputs(slack: WebClient) {
 export async function onboardingReport(opts: {
   slack: WebClient;
 }): Promise<string> {
-  const { asOf, plan, users, directory, directoryError, withoutCori, labels } =
-    await readOnboardingInputs(opts.slack);
+  const {
+    asOf,
+    plan,
+    users,
+    directory,
+    directoryError,
+    withoutCori,
+    otherAddress,
+    labels,
+  } = await readOnboardingInputs(opts.slack);
   const { channel, fallback } = onboardingChannel();
   return formatOnboarding({
     plan,
@@ -1568,6 +1589,7 @@ export async function onboardingReport(opts: {
       : "nowhere: neither onboarding-channel nor alert-channel is set",
     channelIsFallback: fallback,
     slackWithoutCori: withoutCori,
+    otherSlackAddress: otherAddress.map((m) => m.personId),
   });
 }
 
@@ -1575,10 +1597,13 @@ export async function onboardingReport(opts: {
  * The hourly onboarding check: one request per person per task, posted once
  * to the onboarding channel and redrawn in place if its words change; closed
  * once the sheet or Slack shows it done. Official Email requests are closed only
- * by a run that could read Google. Returns a line for "sync now".
+ * by a run that could read Google. The same run warns, in the alert channel,
+ * about each mentor using Slack under another address. Returns a line for
+ * "sync now".
  */
 export async function onboardingCheck(slack: WebClient): Promise<string> {
-  const { plan, directoryError } = await readOnboardingInputs(slack);
+  const { plan, directoryError, otherAddress } =
+    await readOnboardingInputs(slack);
   const seen = new Set<string>();
   for (const request of plan.requests) {
     const f = onboardingFinding(request);
@@ -1590,7 +1615,19 @@ export async function onboardingCheck(slack: WebClient): Promise<string> {
     seen,
     ONBOARDING_DONE_NOTE
   );
-  for (const id of closed) await refreshFinding(id);
+  // Slack and the sheet were both read, or this run would have stopped above.
+  const mentors = new Set<string>();
+  for (const m of otherAddress) {
+    const f = mentorSlackAddressFinding(m);
+    mentors.add(f.dedupeKey);
+    await raise(f);
+  }
+  const mentorsClosed = resolveMissingWithPrefix(
+    [`${MENTOR_SLACK_ADDRESS}:`],
+    mentors,
+    "Done: they now use Slack under their Official Email, or no longer need to."
+  );
+  for (const id of [...closed, ...mentorsClosed]) await refreshFinding(id);
   if (directoryError) {
     log.error("onboarding: Google accounts could not be read", {
       error: directoryError,
@@ -1598,6 +1635,9 @@ export async function onboardingCheck(slack: WebClient): Promise<string> {
   }
   return (
     `Onboarding: ${plan.requests.length} request(s) open, ${closed.length} done.` +
+    (mentors.size
+      ? ` ${mentors.size} mentor(s) use Slack under another address.`
+      : "") +
     (directoryError
       ? " Mentors' Official Emails were not checked: Google refused."
       : "")
