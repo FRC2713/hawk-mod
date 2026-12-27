@@ -322,9 +322,6 @@ function keyed<T extends SheetTab>(
   return byId;
 }
 
-/** The People columns that replaced a pair on the details tabs (#100). */
-type PeopleColumn = "Official Email" | "Slack User ID";
-
 /** One contact row's CORI Expiry cell, kept apart from a missing one. */
 type CoriCell =
   { kind: "blank" } | { kind: "malformed" } | { kind: "date"; date: IsoDate };
@@ -350,7 +347,6 @@ export function parseSheet(
 
   // People first: every other tab hangs off a Person ID this tab defines.
   const people = new Map<string, SheetPerson>();
-  const peopleRows = new Map<string, SheetRow<"People">>();
   let sawSample = false;
   for (const row of data.People) {
     if (isBlank(row)) continue;
@@ -385,7 +381,6 @@ export function parseSheet(
         "Active/Inactive is blank or unknown"
       );
     }
-    peopleRows.set(id, row);
     people.set(id, {
       personId: id,
       row: row._row,
@@ -428,33 +423,6 @@ export function parseSheet(
   }
   const known = new Set(people.keys());
 
-  /**
-   * While the addresses and Slack User IDs move to People (#100), the old
-   * cells are still read, to say where they disagree with the new ones — by
-   * Person ID and row, never by value. Nothing else reads them. A blank old
-   * cell is no disagreement: new values are only ever entered on People.
-   */
-  const compareWithOld = (
-    tab: "Mentor_Details" | "Student_Details",
-    row: number,
-    personId: string,
-    oldColumn: string,
-    old: string,
-    column: PeopleColumn
-  ) => {
-    const now = peopleRows.get(personId)![column];
-    if (old === "" || old.toLowerCase() === now.toLowerCase()) return;
-    const where = `${column} on People row ${people.get(personId)!.row}`;
-    problems.add(
-      tab,
-      row,
-      personId,
-      now === ""
-        ? `${oldColumn} is filled in here, but ${where} is blank; hawk-mod reads only People`
-        : `${oldColumn} here differs from ${where}; hawk-mod reads only People`
-    );
-  };
-
   for (const [id, rows] of keyed(
     "People_Roles",
     data.People_Roles.filter((r) => !isBlank(r)),
@@ -484,10 +452,6 @@ export function parseSheet(
     const r = row!;
     const d = (column: Header<"Mentor_Details">) =>
       date(r[column], column, tab, r, id, problems);
-    const old = (column: "RHR Email" | "Slack User ID", now: PeopleColumn) =>
-      compareWithOld(tab, r._row, id, column, r[column], now);
-    old("RHR Email", "Official Email");
-    old("Slack User ID", "Slack User ID");
     people.get(id)!.mentor = {
       row: r._row,
       yptExpiry: d("YPT Expiry"),
@@ -517,10 +481,6 @@ export function parseSheet(
   )) {
     const tab = "Student_Details";
     const r = row!;
-    const old = (column: "School Email" | "Slack User ID", now: PeopleColumn) =>
-      compareWithOld(tab, r._row, id, column, r[column], now);
-    old("School Email", "Official Email");
-    old("Slack User ID", "Slack User ID");
     people.get(id)!.student = {
       row: r._row,
       lead: yesNo(

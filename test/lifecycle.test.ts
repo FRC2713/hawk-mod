@@ -440,95 +440,31 @@ describe("Official Email and Slack User ID on People (#100)", () => {
     assert.deepEqual(problem?.missing, ["Official Email", "Slack User ID"]);
   });
 
-  it("reads them only from People, even with the old cells filled", () => {
-    const { people } = parseSheet(
-      sheet(
-        {
-          ...mentor("P0010", {
-            "RHR Email": "old@redhawkrobotics.org",
-            "Slack User ID": "UOLD",
-          }),
-          officialEmail: "",
-        },
-        {
-          ...student("P0020", {
-            "School Email": "old@school.example",
-            "Slack User ID": "UOLD2",
-          }),
-          officialEmail: "",
-          personalEmail: "kid@home.example",
-        }
-      )
+  it("asks for them nowhere else, so the old columns may go from the sheet", () => {
+    const all = Object.entries(SHEET_TABS).flatMap(([tab, headers]) =>
+      headers.map((h) => `${tab}.${h}`)
     );
     assert.deepEqual(
-      people.map((p) => [p.officialEmail, p.slackUserId, groupAddress(p)]),
-      [
-        [null, null, null],
-        [null, null, null],
-      ]
+      all.filter((c) => /Slack User ID|(RHR|School|Official) Email/.test(c)),
+      ["People.Official Email", "People.Slack User ID"]
     );
   });
 
-  it("reports each row where old and new disagree, by Person ID and never by value", () => {
-    const got = messages(
-      {
-        ...mentor("P0010", {
-          "RHR Email": "old@redhawkrobotics.org",
-          "Slack User ID": "UOLD",
-        }),
-        slackUserId: "UNEW",
-      },
-      {
-        ...student("P0020", {
-          "School Email": "p0020@school.example",
-          "Slack User ID": "UOLD2",
-        }),
-        status: "Inactive",
-        officialEmail: "",
+  it("reads a sheet the same with the old columns still there or deleted", () => {
+    for (const tab of ["Mentor_Details", "Student_Details"] as const) {
+      const now = [...SHEET_TABS[tab]];
+      const before = [
+        now[0]!,
+        tab === "Mentor_Details" ? "RHR Email" : "School Email",
+        "Slack User ID",
+        ...now.slice(1),
+      ];
+      for (const headers of [now, before]) {
+        const { columns, problem } = locateHeaders(tab, headers);
+        assert.equal(problem, null);
+        assert.deepEqual([...columns.keys()], now);
       }
-    );
-    assert.deepEqual(got, [
-      [
-        "P0010",
-        "Mentor_Details",
-        2,
-        "RHR Email here differs from Official Email on People row 2; hawk-mod reads only People",
-      ],
-      [
-        "P0010",
-        "Mentor_Details",
-        2,
-        "Slack User ID here differs from Slack User ID on People row 2; hawk-mod reads only People",
-      ],
-      [
-        "P0020",
-        "Student_Details",
-        2,
-        "School Email is filled in here, but Official Email on People row 3 is blank; hawk-mod reads only People",
-      ],
-      [
-        "P0020",
-        "Student_Details",
-        2,
-        "Slack User ID is filled in here, but Slack User ID on People row 3 is blank; hawk-mod reads only People",
-      ],
-    ]);
-  });
-
-  it("says nothing when they agree, ignoring case, or when only the new one is filled", () => {
-    assert.deepEqual(
-      messages(
-        {
-          ...mentor("P0010", {
-            "RHR Email": "P0010@RedHawkRobotics.org",
-            "Slack User ID": "U1ABC",
-          }),
-          slackUserId: "U1ABC",
-        },
-        { ...student("P0020"), slackUserId: "U2ABC" }
-      ),
-      []
-    );
+    }
   });
 
   it("reports a mentor off the team's domain, Inactive included", () => {

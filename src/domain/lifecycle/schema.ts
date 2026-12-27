@@ -35,11 +35,6 @@ export const SHEET_TABS = {
   People_Roles: ["Person ID", "Role"],
   Mentor_Details: [
     "Person ID",
-    // The old homes of People's Official Email and Slack User ID (#100). Read
-    // only to report a row where old and new disagree, and never used. They
-    // go, here first and then on the sheet, in the second deploy of the move.
-    "RHR Email",
-    "Slack User ID",
     "Consent & Release Expiry",
     "Mentor Ready Completed",
     "YPT Expiry",
@@ -52,9 +47,6 @@ export const SHEET_TABS = {
   Mentor_Admin_Roles: ["Person ID", "Admin Role"],
   Student_Details: [
     "Person ID",
-    // Old columns, compared and never used, as on Mentor_Details (#100).
-    "School Email",
-    "Slack User ID",
     "Student Lead (Y/N)",
     "Slack Consent Expiry",
     // For the grade Slack user groups (@seniors…@freshmen, #90), so nobody

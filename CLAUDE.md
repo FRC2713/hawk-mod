@@ -291,9 +291,7 @@ groups mirror it. hawk-mod writes back only Slack User IDs, to
 `People`. A mentor's or student's one address is `People.Official Email`
 (#100): a mentor's off the team's domain is reported and never used to add or
 invite them (`groupAddress`), a student's off the school's is reported and
-still works. The old address and Slack ID columns on the details tabs are read
-only to report where they disagree with `People`; dropping them from
-`SHEET_TABS` is the second deploy, before anyone deletes them from the sheet. `google/sheets.ts`
+still works. `google/sheets.ts`
 reads the header rows, then requests **only** the columns `SHEET_TABS` in
 `domain/lifecycle/schema.ts` names, so addresses, birthdays and medical notes
 never leave Google. A renamed tab or header refuses the read rather than being
