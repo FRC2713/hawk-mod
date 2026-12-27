@@ -7,7 +7,7 @@ import type { AccountProblem, OnboardingRequest } from "./onboarding.js";
  * the lifecycle run once the sheet or Slack shows the task done. Pure, so the
  * words are tested.
  *
- * A student's School Email is the address to invite them by, and it appears
+ * A student's Official Email is the address to invite them by, and it appears
  * only on the posted request, never in the summary: summaries are also
  * printed by `/hawkmod findings`, in whatever channel that is run, and the
  * morning report only ever counts these.
@@ -37,7 +37,7 @@ const KIND: Record<OnboardingRequest["kind"], OnboardingKind> = {
 
 /** Every onboarding finding's dedupe key starts with its kind and a colon. */
 export function onboardingPrefixes(directoryChecked: boolean): string[] {
-  // Google account and RHR Email requests can only be closed by a run that
+  // Google account and Official Email requests can only be closed by a run that
   // read Google: one that could not, cannot say the account now exists.
   return ONBOARDING_KINDS.filter(
     (k) => directoryChecked || k === "onboarding_slack_invite"
@@ -48,12 +48,12 @@ function rhrSummary(who: string, problem: AccountProblem): string {
   switch (problem.kind) {
     case "suspended":
       return (
-        `${who}'s RHR Email belongs to a suspended Google account. Restore ` +
+        `${who}'s Official Email belongs to a suspended Google account. Restore ` +
         "the account, or put their current address on the lifecycle sheet."
       );
     case "alias":
       return (
-        `${who}'s RHR Email is an alias. Replace it on the lifecycle sheet ` +
+        `${who}'s Official Email is an alias. Replace it on the lifecycle sheet ` +
         `with the account's primary address, ${problem.primaryEmail}.`
       );
   }
@@ -74,11 +74,11 @@ export function onboardingFinding(r: OnboardingRequest): NewFinding {
         ...base,
         severity: "info",
         summary: r.address
-          ? `Create a Google account for ${who} at ${r.address}, the RHR ` +
-            "Email on the lifecycle sheet. If that address is a typo, fix " +
+          ? `Create a Google account for ${who} at ${r.address}, the ` +
+            "Official Email on the lifecycle sheet. If that address is a typo, fix " +
             "the sheet instead."
           : `Create a Google account for ${who}, then type the address into ` +
-            "their RHR Email on the lifecycle sheet.",
+            "their Official Email on the lifecycle sheet's People tab.",
         detail: { address: r.address },
       };
     case "rhr_email":
@@ -128,7 +128,7 @@ export function inviteAddressLine(f: {
 export const ONBOARDING_CLOSES_WHEN: Record<OnboardingKind, string> = {
   onboarding_google_account: "closes by itself once Google has the account",
   onboarding_rhr_email:
-    "closes by itself once the RHR Email on the lifecycle sheet is a working Google account",
+    "closes by itself once the Official Email on the lifecycle sheet is a working Google account",
   onboarding_slack_invite: "closes by itself once they are in Slack",
 };
 

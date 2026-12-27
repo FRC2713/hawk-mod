@@ -165,7 +165,7 @@ Done for Red Hawk on 2026-09-28. Four parts, in this order.
    (decided 2026-09-28), so the delegation never grants more than hawk-mod
    does:
    - `https://www.googleapis.com/auth/admin.directory.user.readonly` (step 6)
-     — check each RHR Email is a real account; `admin.directory.user` (step 7)
+     — check each mentor's Official Email is a real account; `admin.directory.user` (step 7)
      to suspend or restore one after an admin approves it
    - `https://www.googleapis.com/auth/admin.directory.rolemanagement.readonly`
      (step 8) — to report who holds Groups Admin and Help Desk Admin.
@@ -219,7 +219,7 @@ Alex S. (Student)`), since hawk-mod never reads a contact's name.
 
 ## Part 3 — read user accounts (step 6 onwards)
 
-Done for Red Hawk on 2026-09-29. Step 6 checks each Active mentor's RHR Email
+Done for Red Hawk on 2026-09-29. Step 6 checks each Active mentor's Official Email
 against Google's directory — a typo there silently leaves the mentor out of
 every group — so hawk-mod reads user accounts: each account's primary
 address, its aliases, and whether it is suspended. Nothing else.
@@ -242,7 +242,7 @@ Allow up to an hour for Google to apply it.
 
 `/hawkmod lifecycle onboarding` reads the accounts in a client that asks for
 the users scope alone, and posts nothing. If either step did not take, the
-"RHR Emails" line says NOT checked and why:
+"Mentors' Official Emails" line says NOT checked and why:
 
 - **"refused to let the service account read user accounts"** — step 1: the
   users scope is missing from the delegation entry.

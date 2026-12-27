@@ -1,9 +1,6 @@
 import { labelOf, type PersonLabels } from "./labels.js";
 import type { SheetPerson } from "./sheet.js";
 
-/** The two tabs that carry a `Slack User ID` column. */
-export type SlackIdTab = "Mentor_Details" | "Student_Details";
-
 /** What the matcher needs to know about a Slack account. */
 export type SlackAccount = {
   id: string;
@@ -19,7 +16,8 @@ export type SlackAccount = {
   deactivated?: boolean;
 };
 
-type Target = { personId: string; tab: SlackIdTab; row: number };
+/** A `People` row: the only place a Slack User ID is ever written (#100). */
+type Target = { personId: string; row: number };
 
 export type SlackIdDecision =
   /** The cell is blank and exactly one live account has this email. */
@@ -52,11 +50,12 @@ export type SlackIdDecision =
     });
 
 /**
- * Decides, for every Mentor_Details and Student_Details row, whether to fill in
- * its Slack User ID. Pure; the caller lists Slack accounts and does the writes.
+ * Decides, for every mentor and student, whether to fill in the Slack User ID on
+ * their People row. Pure; the caller lists Slack accounts and does the writes.
+ * Nobody else is in Slack, so nobody else's is filled; an ID already on another
+ * row (a graduate's) is still looked at, so one account on two rows shows.
  *
- * Matching is by the address that tab owns — RHR Email for a mentor, School
- * Email for a student — and nothing looser. A wrong Slack ID is worse than a
+ * Matching is by Official Email and nothing looser — never Personal Email. A wrong Slack ID is worse than a
  * missing one: the roster will join on it, so a mismatch would attach one
  * person's monitoring and findings to someone else. So this only ever fills a
  * blank cell with an exact, unambiguous match, and everything else is reported
@@ -81,24 +80,14 @@ export function planSlackIds(
     recorded: string | null;
   })[] = [];
   for (const p of people) {
-    if (p.mentor) {
-      targets.push({
-        personId: p.personId,
-        tab: "Mentor_Details",
-        row: p.mentor.row,
-        email: p.mentor.rhrEmail,
-        recorded: p.mentor.slackUserId,
-      });
-    }
-    if (p.student) {
-      targets.push({
-        personId: p.personId,
-        tab: "Student_Details",
-        row: p.student.row,
-        email: p.student.schoolEmail,
-        recorded: p.student.slackUserId,
-      });
-    }
+    const inSlack = p.roles.includes("Mentor") || p.roles.includes("Student");
+    if (!inSlack && !p.slackUserId) continue;
+    targets.push({
+      personId: p.personId,
+      row: p.row,
+      email: p.officialEmail,
+      recorded: p.slackUserId,
+    });
   }
 
   // One Slack account can be one person. If two rows would end up with the
@@ -173,7 +162,7 @@ export function formatSlackIds(
     const these = decisions.filter((d) => d.kind === kind);
     lines.push(`${SLACK_ID_LABEL[kind]}: ${these.length}`);
     for (const d of these) {
-      const where = `${labelOf(labels, d.personId)}, ${d.tab} row ${d.row}`;
+      const where = `${labelOf(labels, d.personId)}, People row ${d.row}`;
       if (d.kind === "write") lines.push(`  ${where} -> ${d.slackUserId}`);
       else if (d.kind === "conflict") lines.push(`  ${where}: ${d.reason}`);
       else if (d.kind === "not_in_slack") lines.push(`  ${where}`);

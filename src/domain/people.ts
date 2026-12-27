@@ -19,7 +19,7 @@ export type Person = {
   person_id: string | null;
   slack_user_id: string | null;
   /**
-   * The identity email: RHR Email for a mentor, School Email for a student.
+   * The identity email, from the sheet's Official Email (an RHR or school one).
    * Null when the sheet has none yet — never filled with a personal address.
    */
   email: string | null;
@@ -105,7 +105,7 @@ export type AccountMatch =
  * Matches a Slack account to a roster row: by Slack ID first, then by email
  * to a row with no Slack account yet — and nothing else.
  *
- * The roster's email is the identity email (RHR or School), which is often
+ * The roster's email is the identity email (Official Email), which is often
  * not the address someone signed up to Slack with; the sheet's typed Slack
  * User ID is what links those. So a Slack ID already on a row is the answer,
  * and an email match never moves a row from one Slack account to another: a
@@ -127,8 +127,8 @@ export function matchSlackAccount(
 /**
  * The `unknown_account` alert's words, the same from the join event and the
  * nightly sweep. The roster is a copy of the lifecycle sheet, so the usual
- * cause is someone on the sheet whose Slack email is not their RHR or School
- * Email — and the fix is their Slack User ID typed onto their row. Names the
+ * cause is someone on the sheet whose Slack email is not their Official Email
+ * — and the fix is their Slack User ID typed onto their People row. Names the
  * account by its Slack name, never as a live mention.
  */
 export function unknownAccountSummary(u: {
@@ -141,6 +141,6 @@ export function unknownAccountSummary(u: {
   return (
     `Slack account ${u.realName || u.name || u.id} (${handle}` +
     `${u.email ?? "no email"}) is not matched to anyone on the lifecycle ` +
-    `sheet. If they are on it, type ${u.id} into their row's Slack User ID.`
+    `sheet. If they are on it, type ${u.id} into Slack User ID on their People row.`
   );
 }

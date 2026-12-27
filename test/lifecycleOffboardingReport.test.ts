@@ -290,7 +290,7 @@ describe("the offboarding dry run: what nobody accounts for", () => {
     const text = report({ unaccounted });
     assert.match(
       text,
-      /Active Google accounts the lifecycle sheet does not account for \(no one's RHR Email\): 2\n {2}hawk-mod@rhr\.example \(holds an admin role\)\n {2}orders@rhr\.example\n {2}and 2 suspended, not listed/
+      /Active Google accounts the lifecycle sheet does not account for \(no one's Official Email\): 2\n {2}hawk-mod@rhr\.example \(holds an admin role\)\n {2}orders@rhr\.example\n {2}and 2 suspended, not listed/
     );
     assert.match(
       text,

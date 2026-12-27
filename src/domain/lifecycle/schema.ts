@@ -20,14 +20,23 @@ export const SHEET_TABS = {
     "Legal First Name",
     "Preferred First Name",
     "Legal Last Name",
+    // The team address: a mentor's RHR email, a student's school email. The
+    // one address a mentor or student is added, invited or matched by (#100).
+    "Official Email",
     // The group address for volunteers and alumni, who have no other. Never a
-    // student's group address: see groupAddress in sheet.ts.
+    // mentor's or student's: see groupAddress in sheet.ts.
     "Personal Email",
+    // Filled in by hawk-mod, for mentors and students; the only column it
+    // ever writes.
+    "Slack User ID",
     "Active/Inactive",
   ],
   People_Roles: ["Person ID", "Role"],
   Mentor_Details: [
     "Person ID",
+    // The old homes of People's Official Email and Slack User ID (#100). Read
+    // only to report a row where old and new disagree, and never used. They
+    // go, here first and then on the sheet, in the second deploy of the move.
     "RHR Email",
     "Slack User ID",
     "Consent & Release Expiry",
@@ -42,6 +51,7 @@ export const SHEET_TABS = {
   Mentor_Admin_Roles: ["Person ID", "Admin Role"],
   Student_Details: [
     "Person ID",
+    // Old columns, compared and never used, as on Mentor_Details (#100).
     "School Email",
     "Slack User ID",
     "Student Lead (Y/N)",

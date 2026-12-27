@@ -69,7 +69,7 @@ const HELP = [
   "`/hawkmod lifecycle sync` — read the sheet now: update the roster and check the Slack groups (both also run hourly)",
   "`/hawkmod lifecycle groups` — the Google Groups against the sheet; add `apply` to add everyone the sheet puts in them (then hourly)",
   "`/hawkmod lifecycle slack-groups` — the Slack user groups against the sheet, with their default channels; changes nothing",
-  "`/hawkmod lifecycle onboarding` — Google accounts to create, RHR Emails to fix and Slack invites the sheet calls for; posts nothing",
+  "`/hawkmod lifecycle onboarding` — Google accounts to create, Official Emails to fix and Slack invites the sheet calls for; posts nothing",
   "`/hawkmod lifecycle offboarding` — what people leaving still have: Google accounts, Slack accounts, and groups the sheet does not compute; posts nothing",
   "",
   "_Who is a student or a mentor, their screening dates and their consent all",

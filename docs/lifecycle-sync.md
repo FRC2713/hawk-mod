@@ -113,15 +113,18 @@ hawk-mod's `people` table, never the sheet:
 
 | Role               | Identity key (sheet)                                       | Google account          | In Slack?                 | hawk-mod roster   |
 | ------------------ | ---------------------------------------------------------- | ----------------------- | ------------------------- | ----------------- |
-| Mentor             | `Mentor_Details.RHR Email`                                 | Yes, created by a human | Yes, once screened        | `adult`           |
-| Student            | `Student_Details.School Email`                             | No                      | Yes, once consent current | `student`         |
+| Mentor             | `People.Official Email` (an RHR address)                   | Yes, created by a human | Yes, once screened        | `adult`           |
+| Student            | `People.Official Email` (a school address)                 | No                      | Yes, once consent current | `student`         |
 | Volunteer / Alumni | `People.Personal Email`                                    | No                      | **No**                    | not on the roster |
 | Parent             | `Emergency_Contacts.Email` (a student's `Parent/Guardian`) | No                      | **No**                    | not on the roster |
 
-Google Group membership uses one address per person: a mentor's RHR Email, a
-student's School Email, and a volunteer's or alumnus's Personal Email. **A
-mentor is only ever added by RHR Email** — the mentor groups are domain
-accounts only in the RHR Systems Access & Security Plan, because adults reach
+Google Group membership uses one address per person: a mentor's or student's
+Official Email, and a volunteer's or alumnus's Personal Email. (Official Email
+replaced `Mentor_Details.RHR Email` and `Student_Details.School Email` in
+https://github.com/FRC2713/hawk-mod/issues/100; "RHR Email" and "School Email"
+in the dated notes below are the names those had.) **A mentor is only ever
+added by an Official Email on the team's domain**, never by a personal address
+typed there — the mentor groups are domain accounts only in the RHR Systems Access & Security Plan, because adults reach
 students from official accounts — and a mentor without one is left out and
 reported. **Volunteers are in `grp-volunteers` and nothing else that reaches
 students**: never the Red Hawk shared drive, never Slack (decided 2026-09-27).
@@ -129,8 +132,9 @@ With no youth access they need no CORI, and hawk-mod tracks none for them.
 (The access plan's matrix still gives `grp-volunteers` edit rights on the Red
 Hawk drive and public Slack; that is being corrected there.) **A student's
 Personal Email is never used to add them to a group or
-to Slack** — it may only help match records. A student with no School Email is
-left out and reported. Groups containing students and volunteers hold external
+to Slack** — it may only help match records. A student with no Official Email is
+left out and reported. One whose Official Email is not on the school's domain
+is reported and still added: the few exceptions are entered by hand. Groups containing students and volunteers hold external
 addresses, which the groups must be set to allow (one-time Google setup).
 
 ## Screening requirements
@@ -219,7 +223,7 @@ name or form version is stored; the paper forms are the record.
 | #   | Capability                            | Applies                   | Target                                                                                                                                          |
 | --- | ------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | A   | Read and validate the sheet           | —                         | column allowlist; refuses to run if headers drift                                                                                               |
-| B   | Write Slack User ID back to the sheet | automatically             | `Mentor_Details` / `Student_Details` `Slack User ID`                                                                                            |
+| B   | Write Slack User ID back to the sheet | automatically             | `People` `Slack User ID`, for mentors and students                                                                                              |
 | C   | Keep hawk-mod's roster in step        | add auto, end on click    | `people`: roles, status, requirement dates, consent                                                                                             |
 | D   | Keep computed Google Groups right     | join auto, leave on click | `grp-mentors`, `grp-students`, `grp-volunteers`, `grp-parents`, `grp-alumni`, `grp-mentor-leads`, `grp-student-leads`, `grp-all-team`, `grp-ra` |
 | E   | Copy chosen groups to Slack           | every change on click     | Slack user groups, via `slack/groupAdmin.ts`                                                                                                    |
@@ -392,16 +396,16 @@ It is separate from `#bot-onboarding-notifications`, which announces rather
 than asks.
 
 **Google accounts (H).** The address a mentor has agreed to goes on the sheet
-first, as their RHR Email — not everyone wants `firstname@` — and the account
+first, as their Official Email — not everyone wants `firstname@` — and the account
 is created from it (corrected with Rachel, 2026-09-29, after the first dry run
 called such an address a problem). So when an Active mentor has no Google
-account, hawk-mod asks for one: _Create a Google account for P0073 Alexa …
-at alexa@redhawkrobotics.org, the RHR Email on the lifecycle sheet. If that
-address is a typo, fix the sheet instead._ With the RHR Email blank, it asks
+account, hawk-mod asks for one: _Create a Google account for P0042 Jordan …
+at jordan@redhawkrobotics.org, the Official Email on the lifecycle sheet. If that
+address is a typo, fix the sheet instead._ With the Official Email blank, it asks
 for the account and for the address to be typed in. It does not wait for
 CORI: the account may exist before CORI is done, it just joins no group. The
 request is done when Google has the account. A Super Admin creates it —
-Google's Help Desk Admin role cannot create users. An RHR Email that belongs
+Google's Help Desk Admin role cannot create users. An Official Email that belongs
 to a suspended account, or is an alias, is its own request: the groups run
 compares addresses, so an alias would be re-added every hour.
 
@@ -410,7 +414,7 @@ would let a mentor join before CORI. So no domain sign-up: hawk-mod posts
 to the onboarding channel when a person becomes ready — a mentor whose CORI is
 current, or a student whose Slack Consent is
 current, with no Slack account yet — once per person, with the address to
-invite (RHR Email or School Email; never a personal one). An admin pastes the
+invite (their Official Email; never a personal one). An admin pastes the
 address into Slack's invite dialog. The person leaves the list when they
 appear in Slack and their ID is written back. Safety net: a Slack member who
 is not a sheet mentor or student is a finding (`unknown_account`), as is a
@@ -677,9 +681,8 @@ group` refusing copies, the leaving buttons reaching Slack, and the
      they are no longer a Mentor** — a mentor turned volunteer should not
      keep an account that reaches the Red Hawk drive. A lapsed CORI is not
      leaving, and suspends nothing.
-   - **Leaving is per address.** An RHR Email is theirs while they are an
-     Active Mentor, a School Email while an Active Student, a Personal
-     Email (volunteers and alumni) while Active. A mentor's or student's
+   - **Leaving is per address.** An Official Email is theirs while they are
+     an Active Mentor or an Active Student, a Personal Email (volunteers and alumni) while Active. A mentor's or student's
      Personal Email is never looked for, and an address anyone Active still
      uses — including as an Active student's parent — is never left behind.
    - **Restore** is a button on the existing "suspended account" onboarding
@@ -786,12 +789,12 @@ Every Student or Mentor on the sheet who is Active — or whose status is blank
 or unknown — has a `people` row, whether or not they are in Slack yet.
 Migration 0009 adds `people.person_id` (`P####`, unique) and
 `people.slack_consent_expires_on`. The roster's `email` is the person's
-identity email (RHR or School), so a Slack account is linked the moment it
+identity email (their Official Email), so a Slack account is linked the moment it
 appears, at `team_join` or on the next run, by exact match, and the ID is
 written back to the sheet. Volunteers and Alumni get no row.
 
 `email` may be blank (decided 2026-09-27): an Active mentor still waiting for
-an account, or a student with no School Email, is monitored by Person ID and
+an account, or a student with no Official Email, is monitored by Person ID and
 Slack User ID, and the missing address is reported. It is never filled with a
 personal address. Making the column optional rebuilds `people`, which is the
 parent of the consent and history tables, so the migration runner turns
@@ -812,7 +815,7 @@ key from then on.
 **Slack User IDs are normally filled in by hawk-mod** (`/hawkmod lifecycle
 slack-ids apply` today, and every run from step 3). The sheet's rule allows
 typing one in by hand when needed, typically when someone's Slack email is not
-their RHR or School Email (decided 2026-09-27).
+their Official Email (decided 2026-09-27).
 
 A Slack User ID a person typed into the sheet is trusted **even when that Slack
 account's email differs from the identity email** — the typing is the

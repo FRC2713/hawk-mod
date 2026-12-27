@@ -22,24 +22,35 @@ import type { SlackAccount } from "../src/domain/lifecycle/slackIds.js";
 
 let row = 2;
 
-type MentorOpts = Partial<Omit<MentorDetails, "row">>;
+type MentorOpts = Partial<Omit<MentorDetails, "row">> & {
+  officialEmail?: string | null;
+  slackUserId?: string | null;
+};
 
 function sheetMentor(
   personId: string,
   opts: MentorOpts & { status?: SheetStatus; name?: string } = {}
 ): SheetPerson {
-  const { status = "active", name = `Mentor ${personId}`, ...m } = opts;
+  const {
+    status = "active",
+    name = `Mentor ${personId}`,
+    officialEmail = `${personId.toLowerCase()}@rhr.example`,
+    slackUserId = null,
+    ...m
+  } = opts;
   return {
     personId,
     name,
     shortName: null,
+    row: 2,
+    officialEmail,
+    offDomain: false,
+    slackUserId,
     personalEmail: null,
     status,
     roles: ["Mentor"],
     mentor: {
       row: row++,
-      rhrEmail: `${personId.toLowerCase()}@rhr.example`,
-      slackUserId: null,
       yptExpiry: null,
       screeningExpiry: null,
       coriExpiry: null,
@@ -60,7 +71,7 @@ function sheetStudent(
   personId: string,
   opts: {
     status?: SheetStatus;
-    schoolEmail?: string | null;
+    officialEmail?: string | null;
     slackUserId?: string | null;
     slackConsentExpiry?: string | null;
   } = {}
@@ -69,6 +80,13 @@ function sheetStudent(
     personId,
     name: `Student ${personId}`,
     shortName: null,
+    row: 2,
+    officialEmail:
+      opts.officialEmail === undefined
+        ? `${personId.toLowerCase()}@school.example`
+        : opts.officialEmail,
+    offDomain: false,
+    slackUserId: opts.slackUserId ?? null,
     personalEmail: `${personId}@personal.example`,
     status: opts.status ?? "active",
     roles: ["Student"],
@@ -76,11 +94,6 @@ function sheetStudent(
     student: {
       graduationYear: null,
       row: row++,
-      schoolEmail:
-        opts.schoolEmail === undefined
-          ? `${personId.toLowerCase()}@school.example`
-          : opts.schoolEmail,
-      slackUserId: opts.slackUserId ?? null,
       lead: false,
       slackConsentExpiry: opts.slackConsentExpiry ?? null,
     },
@@ -117,12 +130,11 @@ function onRoster(role: Role, overrides: Partial<Person> = {}): Person {
 
 /** A roster row already matched to `s`, agreeing with it in every field. */
 function matched(role: Role, s: SheetPerson, overrides: Partial<Person> = {}) {
-  const d = s.mentor ?? s.student!;
   return onRoster(role, {
     person_id: s.personId,
     full_name: s.name,
-    email: "rhrEmail" in d ? d.rhrEmail : d.schoolEmail,
-    slack_user_id: d.slackUserId,
+    email: s.officialEmail,
+    slack_user_id: s.slackUserId,
     slack_consent_expires_on: s.student?.slackConsentExpiry ?? null,
     ...overrides,
   });
@@ -180,7 +192,7 @@ describe("roster from the sheet: what applies, and what asks", () => {
 
   it("creates a row with no email when the sheet has none, never a personal one", () => {
     const c = onlyCreate(
-      plan([], [sheetStudent("P0100", { schoolEmail: null })])
+      plan([], [sheetStudent("P0100", { officialEmail: null })])
     );
     assert.equal(c.email, null);
   });
@@ -320,11 +332,48 @@ describe("roster from the sheet: what applies, and what asks", () => {
   });
 
   it("clears an email the sheet no longer has, rather than keep a stand-in", () => {
-    const s = sheetStudent("P0100", { schoolEmail: null });
+    const s = sheetStudent("P0100", { officialEmail: null });
     const u = onlyUpdate(
       plan([matched("student", s, { email: "U1@slack.local" })], [s])
     );
     assert.deepEqual(u.set, { email: null });
+  });
+
+  it("keeps the address of an alum whose Official Email is blank, as it should be", () => {
+    const s: SheetPerson = {
+      ...sheetStudent("P0100", { officialEmail: null }),
+      roles: ["Alumni"],
+    };
+    const p = plan(
+      [matched("student", s, { email: "p0100@school.example" })],
+      [s]
+    );
+    assert.deepEqual(p.changes, []);
+    assert.deepEqual(kinds(p.findings), ["sheet_undeclared"]);
+  });
+
+  it("goes on monitoring whatever Official Email and Slack User ID say (#100)", () => {
+    // Blank, wrong, mistyped or another account's: the row stays as it is,
+    // matched by Person ID, with the Slack account hawk-mod already has.
+    for (const officialEmail of [null, "someone.else@school.example"])
+      for (const slackUserId of [null, "U404", "U2"]) {
+        const s = sheetStudent("P0100", { officialEmail, slackUserId });
+        const r = matched("student", s, {
+          email: "p0100@school.example",
+          slack_user_id: "U1",
+        });
+        const p = plan([r], [s], [live("U1"), live("U2")]);
+        const label = `${officialEmail} ${slackUserId}`;
+        assert.ok(!kinds(p.findings).includes("sheet_undeclared"), label);
+        for (const c of p.changes) {
+          assert.equal(c.kind, "update", label);
+          assert.deepEqual(
+            c.kind === "update" && Object.keys(c.set),
+            ["email"],
+            label
+          );
+        }
+      }
   });
 
   it("leaves a different Slack User ID alone, and says so", () => {
@@ -382,6 +431,7 @@ describe("roster from the sheet: dates", () => {
     const r = onRoster("adult", {
       person_id: "P0100",
       full_name: s.name,
+      email: s.officialEmail,
       cori_expires_on: "2029-01-01",
     });
     assert.deepEqual(plan([r], [s]).changes, []);
@@ -579,7 +629,7 @@ describe("roster from the sheet: matching today's rows at cutover", () => {
   });
 
   it("keys a stamped row by Person ID from then on, whatever else changes", () => {
-    const s = sheetMentor("P0100", { rhrEmail: "new@rhr.example" });
+    const s = sheetMentor("P0100", { officialEmail: "new@rhr.example" });
     const r = onRoster("adult", {
       person_id: "P0100",
       full_name: s.name,
