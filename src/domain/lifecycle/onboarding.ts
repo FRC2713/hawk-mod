@@ -134,6 +134,42 @@ function onboardingRole(p: SheetPerson): OnboardingRole | null {
   return null;
 }
 
+/** Why someone has no Slack account, for the `slack-ids` report. */
+export type SlackStanding =
+  /** May be in Slack now: an administrator invites or reactivates them. */
+  | { kind: "ready"; reactivate: boolean }
+  /** Active, and something has to happen first. */
+  | { kind: "not_ready"; reason: string }
+  /** `Active/Inactive` is blank or unreadable, so nobody can say. */
+  | { kind: "unclear" }
+  /** Not expected in Slack at all. */
+  | { kind: "inactive" };
+
+/**
+ * Where each person without a Slack account stands, read off the onboarding
+ * plan rather than decided again, so the two reports cannot disagree. Only
+ * for people who have no live account: the plan says nothing about the rest.
+ */
+export function slackStanding(
+  p: SheetPerson,
+  plan: OnboardingPlan
+): SlackStanding {
+  if (p.status === "unknown") return { kind: "unclear" };
+  if (!onboardingRole(p)) return { kind: "inactive" };
+  const waiting = plan.notReady.find((n) => n.personId === p.personId);
+  if (waiting) return { kind: "not_ready", reason: waiting.reason };
+  const mine = plan.requests.filter((r) => r.personId === p.personId);
+  if (mine.some((r) => r.kind === "slack_reactivate")) {
+    return { kind: "ready", reactivate: true };
+  }
+  if (mine.some((r) => r.kind === "slack_invite")) {
+    return { kind: "ready", reactivate: false };
+  }
+  // The one case the plan asks for something else first: a mentor with no
+  // Official Email, who needs a Google account.
+  return { kind: "not_ready", reason: "no Official Email on the sheet" };
+}
+
 const lower = (s: string) => s.toLowerCase();
 
 /**
