@@ -11,20 +11,22 @@ let row = 2;
 
 function mentor(
   personId: string,
-  rhrEmail: string | null,
+  officialEmail: string | null,
   slackUserId: string | null = null
 ): SheetPerson {
   return {
     personId,
     name: personId,
     shortName: null,
+    row: row++,
+    officialEmail,
+    offDomain: false,
+    slackUserId: slackUserId,
     personalEmail: null,
     status: "active",
     roles: ["Mentor"],
     mentor: {
-      row: row++,
-      rhrEmail,
-      slackUserId,
+      row: 2,
       yptExpiry: null,
       screeningExpiry: null,
       coriExpiry: null,
@@ -42,22 +44,24 @@ function mentor(
 
 function student(
   personId: string,
-  schoolEmail: string | null,
+  officialEmail: string | null,
   slackUserId: string | null = null
 ): SheetPerson {
   return {
     personId,
     name: personId,
     shortName: null,
+    row: row++,
+    officialEmail,
+    offDomain: false,
+    slackUserId: slackUserId,
     personalEmail: null,
     status: "active",
     roles: ["Student"],
     mentor: null,
     student: {
       graduationYear: null,
-      row: row++,
-      schoolEmail,
-      slackUserId,
+      row: 2,
       lead: false,
       slackConsentExpiry: null,
     },
@@ -87,16 +91,14 @@ describe("Slack ID write-back", () => {
     );
     assert.equal(d?.kind, "write");
     assert.equal(d?.kind === "write" && d.slackUserId, "U1");
-    assert.equal(d?.tab, "Mentor_Details");
   });
 
-  it("matches a student by school email, into Student_Details", () => {
+  it("matches a student by their school address in Official Email", () => {
     const [d] = planSlackIds(
       [student("P0020", "kid@school.example")],
       [account("U2", "kid@school.example")]
     );
     assert.equal(d?.kind, "write");
-    assert.equal(d?.tab, "Student_Details");
   });
 
   it("leaves a correct cell alone", () => {
@@ -134,6 +136,41 @@ describe("Slack ID write-back", () => {
     assert.equal(
       d?.kind === "conflict" && d.reason,
       "the email matches a different Slack account"
+    );
+  });
+
+  it("points at the People row, the only place an ID is written", () => {
+    const p = { ...mentor("P0010", "ana@redhawkrobotics.org"), row: 41 };
+    const [d] = planSlackIds([p], [account("U1", "ana@redhawkrobotics.org")]);
+    assert.equal(d?.row, 41);
+  });
+
+  it("never matches by Personal Email", () => {
+    const p = { ...mentor("P0010", null), personalEmail: "ana@home.example" };
+    assert.deepEqual(kinds([p], [account("U1", "ana@home.example")]), [
+      ["P0010", "not_in_slack"],
+    ]);
+  });
+
+  it("fills nobody's but a mentor's or student's, and still sees an ID on two rows", () => {
+    const graduate: SheetPerson = {
+      ...student("P0020", "kid@school.example"),
+      roles: ["Alumni"],
+    };
+    const accounts = [account("U2", "kid@school.example")];
+    assert.deepEqual(kinds([graduate], accounts), []);
+    assert.deepEqual(
+      kinds(
+        [
+          { ...graduate, slackUserId: "U2" },
+          mentor("P0010", "ana@redhawkrobotics.org", "U2"),
+        ],
+        accounts
+      ),
+      [
+        ["P0020", "conflict"],
+        ["P0010", "conflict"],
+      ]
     );
   });
 

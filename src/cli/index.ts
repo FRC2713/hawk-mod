@@ -54,7 +54,7 @@ const USAGE = `hawk-mod cli
   lifecycle slack-groups       each Slack user group copy against the sheet,
                                with its default channels. Changes nothing.
                                Needs the Slack install too
-  lifecycle onboarding         the Google accounts, RHR Email fixes and Slack
+  lifecycle onboarding         the Google accounts, Official Email fixes and Slack
                                invites the sheet calls for, by Person ID.
                                Posts nothing. Needs the Slack install too
   lifecycle offboarding        what people leaving still have: Google accounts

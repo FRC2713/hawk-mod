@@ -58,21 +58,21 @@ export function formatOnboarding(opts: {
   ];
   for (const r of google) {
     lines.push(
-      `  ${who(r.personId)}: ${r.address ? "at the RHR Email on the sheet" : "no RHR Email on the sheet yet"}`
+      `  ${who(r.personId)}: ${r.address ? "at the Official Email on the sheet" : "no RHR address in Official Email yet"}`
     );
   }
 
   lines.push("");
   if ("error" in opts.directory) {
     lines.push(
-      "RHR Emails: NOT checked against Google, so accounts still to create " +
+      "Mentors' Official Emails: NOT checked against Google, so accounts still to create " +
         "at a filled-in address are not listed. Google's user accounts could " +
         "not be read:",
       `  ${opts.directory.error}`
     );
   } else {
     lines.push(
-      `RHR Emails that are suspended or an alias: ${rhr.length}` +
+      `Mentors' Official Emails that are suspended or an alias: ${rhr.length}` +
         ` (checked against ${opts.directory.count} Google accounts)`
     );
     for (const r of rhr)

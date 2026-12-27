@@ -89,7 +89,7 @@ export const SLACK_APPLY_ANYWAY_ACTION = "hawkmod_slack_groups_apply_anyway";
 export const SUSPEND_GOOGLE_ACTION = "hawkmod_suspend_google_account";
 export const RESTORE_GOOGLE_ACTION = "hawkmod_restore_google_account";
 
-/** Whether an onboarding RHR Email request is about a suspended account. */
+/** Whether an onboarding Official Email request is about a suspended account. */
 function suspendedRequest(detail: string | null | undefined): boolean {
   if (!detail) return false;
   const d = JSON.parse(detail) as { problem?: { kind?: string } };

@@ -32,6 +32,10 @@ function student(
     personId,
     name: `Student ${personId}`,
     shortName: null,
+    row: 2,
+    officialEmail: `${personId.toLowerCase()}@school.example`,
+    offDomain: false,
+    slackUserId: null,
     personalEmail: null,
     status: "active",
     roles: ["Student"],
@@ -39,8 +43,6 @@ function student(
     student: {
       graduationYear: null,
       row: 2,
-      schoolEmail: `${personId.toLowerCase()}@school.example`,
-      slackUserId: null,
       lead: false,
       slackConsentExpiry: null,
     },
@@ -53,13 +55,12 @@ function student(
 function mentor(personId: string, cori: string | null): SheetPerson {
   return {
     ...student(personId),
+    officialEmail: `${personId.toLowerCase()}@rhr.example`,
     name: `Mentor ${personId}`,
     roles: ["Mentor"],
     student: null,
     mentor: {
       row: 3,
-      rhrEmail: `${personId.toLowerCase()}@rhr.example`,
-      slackUserId: null,
       yptExpiry: null,
       screeningExpiry: null,
       coriExpiry: cori,

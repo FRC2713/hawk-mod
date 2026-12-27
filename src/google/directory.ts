@@ -276,7 +276,7 @@ export async function removeMember(
 }
 
 /**
- * Reading user accounts, for step 6: is each mentor's RHR Email a real,
+ * Reading user accounts, for step 6: is each mentor's Official Email a real,
  * working account? And for step 7: does a leaver's account hold an admin
  * role, which only a Super Admin can change? Read-only, and delegated on its own line
  * (docs/google-setup.md), with Users → Read added to hawk-mod@'s role.

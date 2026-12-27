@@ -33,13 +33,15 @@ function person(
     personId,
     name: `Mentor ${personId}`,
     shortName: null,
+    row: 2,
+    officialEmail: `${personId.toLowerCase()}@rhr.example`,
+    offDomain: false,
+    slackUserId: null,
     personalEmail: null,
     status: "active",
     roles: ["Mentor"],
     mentor: {
       row: 2,
-      rhrEmail: `${personId.toLowerCase()}@rhr.example`,
-      slackUserId: null,
       yptExpiry: null,
       screeningExpiry: null,
       coriExpiry: cori,
@@ -196,7 +198,7 @@ describe("an account nobody on the sheet matches", () => {
       text,
       "Slack account Jordan Lee (@jordan, jordan@gmail.example) is not " +
         "matched to anyone on the lifecycle sheet. If they are on it, type " +
-        "U0ABC into their row's Slack User ID."
+        "U0ABC into Slack User ID on their People row."
     );
     assert.doesNotMatch(text, /<@/);
   });

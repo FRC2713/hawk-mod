@@ -47,9 +47,9 @@ export const FINDING_KINDS = [
    * copy's plan was refused (Apply anyway), or a copy could not be applied to.
    */
   "slack_groups_differ",
-  /** An Active mentor has no RHR Email: a Super Admin creates the account. */
+  /** An Active mentor has no Google account: a Super Admin creates the account. */
   "onboarding_google_account",
-  /** An Active mentor's RHR Email is not a working Google account. */
+  /** An Active mentor's Official Email is not a working Google account. */
   "onboarding_rhr_email",
   /** Someone ready for Slack is not in it: invite, or reactivate. */
   "onboarding_slack_invite",
@@ -58,7 +58,7 @@ export const FINDING_KINDS = [
    * (an admin deactivates it by hand).
    */
   "offboarding_accounts",
-  /** An active Google account no address on the sheet reaches. */
+  /** An active Google account no Official Email (or other address) reaches. */
   "google_account_unknown",
   /** An Active Functional Account whose Google account holds an admin role. */
   "functional_account_admin",

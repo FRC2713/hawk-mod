@@ -154,7 +154,7 @@ export function formatOffboarding(opts: {
     lines.push(
       "",
       `Active Google accounts the lifecycle sheet does not account for ` +
-        `(no one's RHR Email): ${un.accounts.length}`
+        `(no one's Official Email): ${un.accounts.length}`
     );
     for (const a of un.accounts) {
       lines.push(`  ${a.account}${a.admin ? " (holds an admin role)" : ""}`);

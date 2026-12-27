@@ -35,10 +35,8 @@ export type AdminRole = (typeof ADMIN_ROLES)[number];
 export type SheetStatus = "active" | "inactive" | "unknown";
 
 export type MentorDetails = {
-  /** Sheet row this came from, so a write-back can find the cell. */
+  /** Sheet row this came from, so a problem can point at it. */
   row: number;
-  rhrEmail: string | null;
-  slackUserId: string | null;
   /** Blocking: Youth Protection Training. Annual, to 1 August. */
   yptExpiry: IsoDate | null;
   /** Blocking: FIRST's background screening. Three years. */
@@ -56,10 +54,8 @@ export type MentorDetails = {
 };
 
 export type StudentDetails = {
-  /** Sheet row this came from, so a write-back can find the cell. */
+  /** Sheet row this came from, so a problem can point at it. */
   row: number;
-  schoolEmail: string | null;
-  slackUserId: string | null;
   lead: boolean;
   slackConsentExpiry: IsoDate | null;
   /**
@@ -72,6 +68,8 @@ export type StudentDetails = {
 export type SheetPerson = {
   /** `P####`. The only key; never reused. */
   personId: string;
+  /** Their `People` row, so a write-back can find the cell. */
+  row: number;
   /** Preferred first name (else legal) and legal last name. */
   name: string;
   /**
@@ -81,7 +79,23 @@ export type SheetPerson = {
    * name, so a report never prints the Person ID twice.
    */
   shortName: string | null;
+  /**
+   * The team address: a mentor's RHR email, a student's school email. Null
+   * when blank or malformed, and never filled from Personal Email. A
+   * graduate's row may still carry the one they had, which is how offboarding
+   * knows what they left behind.
+   */
+  officialEmail: string | null;
+  /**
+   * Official Email is not on the domain their role calls for. Reported for
+   * both roles. A student's still works (the few exceptions are entered by
+   * hand); a mentor's is not used to add or invite them anywhere: see
+   * `groupAddress`.
+   */
+  offDomain: boolean;
   personalEmail: string | null;
+  /** Filled in by hawk-mod, or typed by hand and then trusted. */
+  slackUserId: string | null;
   status: SheetStatus;
   roles: SheetRole[];
   mentor: MentorDetails | null;
@@ -156,6 +170,14 @@ export const SAMPLE_PERSON_IDS: ReadonlySet<string> = new Set([
   "P0002",
   "P0003",
 ]);
+
+/** The domain each role's Official Email belongs on, lower-cased. */
+export type OfficialDomains = {
+  /** Mentors: the team's Google Workspace. */
+  team: string;
+  /** Students: the one school the team works with (Rachel, 2026-12-27). */
+  school: string;
+};
 
 const PERSON_ID = /^P\d{4}$/;
 const SLACK_ID = /^[UW][A-Z0-9]{2,}$/;
@@ -299,6 +321,9 @@ function keyed<T extends SheetTab>(
   return byId;
 }
 
+/** The People columns that replaced a pair on the details tabs (#100). */
+type PeopleColumn = "Official Email" | "Slack User ID";
+
 /** One contact row's CORI Expiry cell, kept apart from a missing one. */
 type CoriCell =
   { kind: "blank" } | { kind: "malformed" } | { kind: "date"; date: IsoDate };
@@ -316,11 +341,15 @@ function isBlank(row: object): boolean {
  * plus a list of what it did not say clearly. A shape problem (a missing
  * column) is different, and is refused before this runs.
  */
-export function parseSheet(data: SheetData): ParsedSheet {
+export function parseSheet(
+  data: SheetData,
+  domains: OfficialDomains
+): ParsedSheet {
   const problems = new Problems();
 
   // People first: every other tab hangs off a Person ID this tab defines.
   const people = new Map<string, SheetPerson>();
+  const peopleRows = new Map<string, SheetRow<"People">>();
   let sawSample = false;
   for (const row of data.People) {
     if (isBlank(row)) continue;
@@ -355,10 +384,21 @@ export function parseSheet(data: SheetData): ParsedSheet {
         "Active/Inactive is blank or unknown"
       );
     }
+    peopleRows.set(id, row);
     people.set(id, {
       personId: id,
+      row: row._row,
       name: name || id,
       shortName: shortName(first, row["Legal Last Name"]),
+      officialEmail: email(
+        row["Official Email"],
+        "Official Email",
+        "People",
+        row,
+        id,
+        problems
+      ),
+      offDomain: false, // Once their roles are known, below.
       personalEmail: email(
         row["Personal Email"],
         "Personal Email",
@@ -367,6 +407,7 @@ export function parseSheet(data: SheetData): ParsedSheet {
         id,
         problems
       ),
+      slackUserId: slackId(row["Slack User ID"], "People", row, id, problems),
       status,
       roles: [],
       mentor: null,
@@ -385,6 +426,33 @@ export function parseSheet(data: SheetData): ParsedSheet {
     );
   }
   const known = new Set(people.keys());
+
+  /**
+   * While the addresses and Slack User IDs move to People (#100), the old
+   * cells are still read, to say where they disagree with the new ones — by
+   * Person ID and row, never by value. Nothing else reads them. A blank old
+   * cell is no disagreement: new values are only ever entered on People.
+   */
+  const compareWithOld = (
+    tab: "Mentor_Details" | "Student_Details",
+    row: number,
+    personId: string,
+    oldColumn: string,
+    old: string,
+    column: PeopleColumn
+  ) => {
+    const now = peopleRows.get(personId)![column];
+    if (old === "" || old.toLowerCase() === now.toLowerCase()) return;
+    const where = `${column} on People row ${people.get(personId)!.row}`;
+    problems.add(
+      tab,
+      row,
+      personId,
+      now === ""
+        ? `${oldColumn} is filled in here, but ${where} is blank; hawk-mod reads only People`
+        : `${oldColumn} here differs from ${where}; hawk-mod reads only People`
+    );
+  };
 
   for (const [id, rows] of keyed(
     "People_Roles",
@@ -415,10 +483,12 @@ export function parseSheet(data: SheetData): ParsedSheet {
     const r = row!;
     const d = (column: Header<"Mentor_Details">) =>
       date(r[column], column, tab, r, id, problems);
+    const old = (column: "RHR Email" | "Slack User ID", now: PeopleColumn) =>
+      compareWithOld(tab, r._row, id, column, r[column], now);
+    old("RHR Email", "Official Email");
+    old("Slack User ID", "Slack User ID");
     people.get(id)!.mentor = {
       row: r._row,
-      rhrEmail: email(r["RHR Email"], "RHR Email", tab, r, id, problems),
-      slackUserId: slackId(r["Slack User ID"], tab, r, id, problems),
       yptExpiry: d("YPT Expiry"),
       screeningExpiry: d("Background Screening Expiry"),
       coriExpiry: d("CORI Expiry"),
@@ -446,17 +516,12 @@ export function parseSheet(data: SheetData): ParsedSheet {
   )) {
     const tab = "Student_Details";
     const r = row!;
+    const old = (column: "School Email" | "Slack User ID", now: PeopleColumn) =>
+      compareWithOld(tab, r._row, id, column, r[column], now);
+    old("School Email", "Official Email");
+    old("Slack User ID", "Slack User ID");
     people.get(id)!.student = {
       row: r._row,
-      schoolEmail: email(
-        r["School Email"],
-        "School Email",
-        tab,
-        r,
-        id,
-        problems
-      ),
-      slackUserId: slackId(r["Slack User ID"], tab, r, id, problems),
       lead: yesNo(
         r["Student Lead (Y/N)"],
         "Student Lead (Y/N)",
@@ -591,49 +656,24 @@ export function parseSheet(data: SheetData): ParsedSheet {
   }
 
   // One person, one Person ID. A second Person ID for someone already on the
-  // sheet is the likeliest import mistake (#65), and it shows as one School
-  // or RHR Email on two people. Personal Email is left out: siblings can
-  // share a family address, and that is not a duplicate. Which row is the
-  // real person is for a person to say, so this only reports.
-  type Holder = {
-    personId: string;
-    tab: SheetTab;
-    row: number;
-    column: string;
-  };
-  const holders = new Map<string, Holder[]>();
-  const hold = (address: string | null | undefined, h: Holder) => {
-    if (!address) return;
-    const key = addressKey(address);
-    holders.set(key, [...(holders.get(key) ?? []), h]);
-  };
+  // sheet is the likeliest import mistake (#65), and it shows as one Official
+  // Email on two people. Personal Email is left out: siblings can share a
+  // family address, and that is not a duplicate. Which row is the real person
+  // is for a person to say, so this only reports.
+  const holders = new Map<string, SheetPerson[]>();
   for (const p of people.values()) {
-    if (p.mentor) {
-      hold(p.mentor.rhrEmail, {
-        personId: p.personId,
-        tab: "Mentor_Details",
-        row: p.mentor.row,
-        column: "RHR Email",
-      });
-    }
-    if (p.student) {
-      hold(p.student.schoolEmail, {
-        personId: p.personId,
-        tab: "Student_Details",
-        row: p.student.row,
-        column: "School Email",
-      });
-    }
+    if (!p.officialEmail) continue;
+    const key = addressKey(p.officialEmail);
+    holders.set(key, [...(holders.get(key) ?? []), p]);
   }
-  for (const [first, ...rest] of holders.values()) {
-    const others = rest.filter((h) => h.personId !== first!.personId);
+  for (const [first, ...others] of holders.values()) {
     if (!others.length) continue;
     problems.add(
-      first!.tab,
+      "People",
       first!.row,
       first!.personId,
-      `${first!.column} is also on ` +
-        others.map((h) => `${h.personId}'s ${h.tab} row ${h.row}`).join(", ") +
+      "Official Email is also on " +
+        others.map((p) => `${p.personId}'s People row ${p.row}`).join(", ") +
         "; one person has one Person ID"
     );
   }
@@ -658,14 +698,38 @@ export function parseSheet(data: SheetData): ParsedSheet {
         "Mentor_Details row but no Mentor role"
       );
     }
+    // Whatever their status: an import pastes people in as Inactive and checks
+    // them before they go Active. Someone wrongly listed as both roles is
+    // read as a student, as groupAddress does.
+    const role = isStudent ? "Student" : isMentor ? "Mentor" : null;
+    if (role && p.officialEmail) {
+      const domain = isStudent ? domains.school : domains.team;
+      if (!p.officialEmail.endsWith(`@${domain}`)) {
+        p.offDomain = true;
+        problems.add(
+          "People",
+          p.row,
+          p.personId,
+          `${role}'s Official Email is not @${domain}` +
+            (isStudent
+              ? ""
+              : "; they are not added to a group or invited to Slack by it")
+        );
+      }
+    }
     // A missing address matters once someone is to be reached: onboarding,
     // groups and invites all skip an Inactive row, so a prospective mentor
     // (on the sheet before CORI) or a student not yet started is not a
     // problem for having none. An unknown status still is — it may be Active,
     // and it is reported on its own above.
     const reachable = p.status !== "inactive";
-    if (reachable && isMentor && p.mentor && !p.mentor.rhrEmail) {
-      problems.add("Mentor_Details", 0, p.personId, "Mentor with no RHR Email");
+    if (reachable && role && !p.officialEmail) {
+      problems.add(
+        "People",
+        p.row,
+        p.personId,
+        `${role} with no Official Email`
+      );
     }
     if (isStudent && !p.student) {
       problems.add(
@@ -681,14 +745,6 @@ export function parseSheet(data: SheetData): ParsedSheet {
         0,
         p.personId,
         "Student_Details row but no Student role"
-      );
-    }
-    if (reachable && isStudent && p.student && !p.student.schoolEmail) {
-      problems.add(
-        "Student_Details",
-        0,
-        p.personId,
-        "Student with no School Email"
       );
     }
     // Places them in no grade group (#90). Only an Active student's matters:
@@ -748,16 +804,19 @@ export function parseSheet(data: SheetData): ParsedSheet {
 /**
  * The one address a person is added to Google Groups (and so Slack) by.
  *
- * A student is added by their School Email and nothing else. Their Personal
- * Email may identify them — it can match records — but it is never an address
+ * A student is added by their Official Email and nothing else: their school
+ * address, or for a few the one entered there by hand. Their Personal Email
+ * may identify them — it can match records — but it is never an address
  * hawk-mod adds anywhere: a minor's private inbox is not a team channel, and a
- * student with no school address is left out and reported rather than reached
+ * student with no Official Email is left out and reported rather than reached
  * some other way. This holds even for a student who also has another role.
  *
- * A mentor is added by their RHR address and nothing else, for the same kind
+ * A mentor is added by their Official Email and nothing else, and only when it
+ * is on the team's domain — an RHR email, never a personal one typed into that
+ * cell (Rachel, 2026-12-27) — for the same kind
  * of reason: the access plan makes the mentor groups domain accounts only,
  * because adults reach students from official accounts, never personal ones.
- * A mentor with no RHR address is left out and reported. (Also true of a
+ * A mentor without one is left out and reported. (Also true of a
  * mentor who is an alum: one address per person, and it is the RHR one.)
  *
  * Volunteers and alumni are added by their personal address, which is the only
@@ -765,7 +824,7 @@ export function parseSheet(data: SheetData): ParsedSheet {
  * sheet puts it in no group.
  */
 export function groupAddress(p: SheetPerson): string | null {
-  if (p.roles.includes("Student")) return p.student?.schoolEmail ?? null;
-  if (p.roles.includes("Mentor")) return p.mentor?.rhrEmail ?? null;
+  if (p.roles.includes("Student")) return p.officialEmail;
+  if (p.roles.includes("Mentor")) return p.offDomain ? null : p.officialEmail;
   return p.personalEmail;
 }

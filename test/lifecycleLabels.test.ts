@@ -16,7 +16,7 @@ import {
   type SheetRow,
   type SheetTab,
 } from "../src/domain/lifecycle/schema.js";
-import { parseSheet } from "../src/domain/lifecycle/sheet.js";
+import { parseSheet as parse } from "../src/domain/lifecycle/sheet.js";
 import { formatSlackIds } from "../src/domain/lifecycle/slackIds.js";
 
 /**
@@ -35,11 +35,18 @@ function row<T extends SheetTab>(
   return { ...blank, ...values, _row: n } as SheetRow<T>;
 }
 
-/** One People row per entry, each a Student with a School Email. */
+const parseSheet = (data: SheetData) =>
+  parse(data, { team: "rhr.example", school: "school.example" });
+
+/** One People row per entry, each a Student with an Official Email. */
 function sheet(people: Partial<Record<Header<"People">, string>>[]): SheetData {
   return {
     People: people.map((p, i) =>
-      row("People", i + 2, { "Active/Inactive": "Active", ...p })
+      row("People", i + 2, {
+        "Active/Inactive": "Active",
+        "Official Email": `s${i}@school.example`,
+        ...p,
+      })
     ),
     People_Roles: people.map((p, i) =>
       row("People_Roles", i + 2, {
@@ -52,7 +59,6 @@ function sheet(people: Partial<Record<Header<"People">, string>>[]): SheetData {
     Student_Details: people.map((p, i) =>
       row("Student_Details", i + 2, {
         "Person ID": p["Person ID"],
-        "School Email": `s${i}@school.example`,
       })
     ),
     Emergency_Contacts: [],
@@ -210,7 +216,6 @@ describe("the lifecycle plan and slack-ids reports", () => {
         {
           kind: "write",
           personId: "P0101",
-          tab: "Student_Details",
           row: 2,
           slackUserId: "U0101",
         },
@@ -218,9 +223,7 @@ describe("the lifecycle plan and slack-ids reports", () => {
       labels
     );
     assert.ok(
-      lines.includes(
-        "  P0101 Alex S. (Student), Student_Details row 2 -> U0101"
-      ),
+      lines.includes("  P0101 Alex S. (Student), People row 2 -> U0101"),
       lines.join("\n")
     );
     assert.ok(!lines.join("\n").includes("Samplewood"));

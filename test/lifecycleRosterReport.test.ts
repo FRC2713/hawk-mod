@@ -46,6 +46,10 @@ function student(
     personId,
     name,
     shortName: shortNameOf(name),
+    row: 2,
+    officialEmail: `${name.split(" ")[0]!.toLowerCase()}@school.example`,
+    offDomain: false,
+    slackUserId: null,
     personalEmail: `${name.split(" ")[0]!.toLowerCase()}@home.example`,
     status: "active",
     roles: ["Student"],
@@ -53,8 +57,6 @@ function student(
     student: {
       graduationYear: null,
       row: 2,
-      schoolEmail: `${name.split(" ")[0]!.toLowerCase()}@school.example`,
-      slackUserId: null,
       lead: false,
       slackConsentExpiry: null,
     },
@@ -70,12 +72,11 @@ const sheet: SheetPerson[] = [
   student("P0102", "Casey Stone", { status: "inactive" }), // undeclared
   {
     ...student("P0103", "Drew Tate"),
+    officialEmail: "drew@rhr.example",
     roles: ["Mentor"],
     student: null,
     mentor: {
       row: 3,
-      rhrEmail: "drew@rhr.example",
-      slackUserId: null,
       yptExpiry: null,
       screeningExpiry: null,
       coriExpiry: null,

@@ -29,11 +29,10 @@ import {
  * else.
  *
  * **Leaving is decided per address**, because an address is what an account
- * or a group holds. A mentor's RHR Email is theirs while they are an Active
- * Mentor; a student's School Email while they are an Active Student; a
- * volunteer's or alumnus's Personal Email while they are Active. Any other
+ * or a group holds. An Official Email is theirs while they are an Active
+ * Mentor or Student; a volunteer's or alumnus's Personal Email while they are Active. Any other
  * address on their row is left behind — so a graduate who is now an Active
- * Alumnus leaves their School Email behind and keeps their Personal Email.
+ * Alumnus leaves their Official Email behind and keeps their Personal Email.
  * A Functional Account's address is in Personal Email too, and works the same.
  * A mentor's or student's Personal Email is never looked for: it is not how
  * anyone is added, and it may be a parent's place in a group of its own.
@@ -68,7 +67,7 @@ export type DomainGroup = {
 export type RosterEntry = {
   personId: string;
   name: string;
-  /** The identity email: RHR Email for an adult, School Email for a student. */
+  /** The identity email, copied from Official Email. */
   email: string | null;
   slackUserId: string | null;
 };
@@ -152,16 +151,16 @@ type Addresses = { current: string[]; left: string[] };
  * left behind. See the file comment for the rule.
  */
 function addressesOf(p: SheetPerson): Addresses {
-  const active = p.status === "active";
   const out: Addresses = { current: [], left: [] };
   const put = (address: string | null | undefined, current: boolean) => {
     if (address) (current ? out.current : out.left).push(lower(address));
   };
-  put(p.mentor?.rhrEmail, active && p.roles.includes("Mentor"));
-  put(p.student?.schoolEmail, active && p.roles.includes("Student"));
+  put(p.officialEmail, belongsInSlack(p));
   // Only when it is the address that is theirs here: a volunteer's, an
   // alumnus's or a Functional Account's.
-  if (groupAddress(p) === p.personalEmail) put(p.personalEmail, active);
+  if (groupAddress(p) === p.personalEmail) {
+    put(p.personalEmail, p.status === "active");
+  }
   return out;
 }
 
@@ -171,7 +170,10 @@ function reasonFor(p: SheetPerson): OffboardingReason {
   return { kind: "role", roles: [...p.roles] };
 }
 
-/** Whether someone belongs in Slack at all: an Active Mentor or Student. */
+/**
+ * An Active Mentor or Student: who belongs in Slack at all, and whose Official
+ * Email is still theirs.
+ */
 function belongsInSlack(p: SheetPerson): boolean {
   return (
     p.status === "active" &&
@@ -231,11 +233,7 @@ export function planOffboarding(args: {
   const inUseSlack = new Set<string>();
   for (const p of people) {
     for (const a of addressesOf(p).current) inUse.add(addressKey(a));
-    if (belongsInSlack(p)) {
-      for (const id of [p.mentor?.slackUserId, p.student?.slackUserId]) {
-        if (id) inUseSlack.add(id);
-      }
-    }
+    if (belongsInSlack(p) && p.slackUserId) inUseSlack.add(p.slackUserId);
   }
   // A Slack account someone who belongs in Slack is using is never theirs to
   // lose: the same account under a stale Slack User ID, or a shared address.
@@ -301,7 +299,7 @@ export function planOffboarding(args: {
     const l = leftovers(
       { personId: p.personId, name: p.name, reason: reasonFor(p) },
       addressesOf(p).left,
-      belongsInSlack(p) ? null : [p.mentor?.slackUserId, p.student?.slackUserId]
+      belongsInSlack(p) ? null : [p.slackUserId]
     );
     if (l) leavers.push(l);
   }
@@ -343,14 +341,13 @@ export type Unaccounted = {
 };
 
 /**
- * What nobody on the sheet accounts for: Google accounts no RHR Email (or
+ * What nobody on the sheet accounts for: Google accounts no Official Email (or
  * roster address) reaches — an old mentor never put on the sheet, a shared
  * inbox with no Functional Account row, hawk-mod@ itself — and members of the
  * groups the sheet does not compute whose address the sheet does not have.
  * Both are lists to read, not leavers: nothing here is suspended or removed.
  *
- * An address is on the sheet if it is anyone's RHR Email, School Email or
- * Personal Email, whatever their status, or a parent address anyone lists —
+ * An address is on the sheet if it is anyone's Official Email or Personal Email, whatever their status, or a parent address anyone lists —
  * except a current student's Personal Email, which is never a way into a
  * group, so finding one there is worth a warning. An address that is an
  * alias of a Google account counts as that account's primary, and the other
@@ -376,8 +373,7 @@ export function planUnaccounted(args: {
     if (account) knownAccounts.add(addressKey(a));
   };
   for (const p of args.people) {
-    add(p.mentor?.rhrEmail);
-    add(p.student?.schoolEmail);
+    add(p.officialEmail);
     if (!p.roles.includes("Student")) {
       add(p.personalEmail, !p.roles.includes("Mentor"));
     }

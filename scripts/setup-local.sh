@@ -321,22 +321,22 @@ const e = process.env;
 const rows = {
   People: [
     { "Person ID": "P0101", "Legal First Name": "Test", "Legal Last Name": "Mentor",
-      "Active/Inactive": "Active" },
+      "Official Email": e.MENTOR_EMAIL, "Active/Inactive": "Active" },
     { "Person ID": "P0102", "Legal First Name": "Test", "Legal Last Name": "Student",
-      "Active/Inactive": "Active" },
+      "Official Email": e.STUDENT_EMAIL, "Active/Inactive": "Active" },
   ],
   People_Roles: [
     { "Person ID": "P0101", Role: "Mentor" },
     { "Person ID": "P0102", Role: "Student" },
   ],
   Mentor_Details: [
-    { "Person ID": "P0101", "RHR Email": e.MENTOR_EMAIL,
+    { "Person ID": "P0101",
       "YPT Expiry": e.NEXT_AUG1, "Background Screening Expiry": e.IN_TWO_YEARS,
       "CORI Expiry": e.IN_TWO_YEARS, "Consent & Release Expiry": e.NEXT_AUG1,
       "Data Privacy Expiry": e.NEXT_AUG1, "Mentor Lead (Y/N)": "N", "RA (Y/N)": "N" },
   ],
   Student_Details: [
-    { "Person ID": "P0102", "School Email": e.STUDENT_EMAIL,
+    { "Person ID": "P0102",
       "Student Lead (Y/N)": "N", "Slack Consent Expiry": e.STUDENT_CONSENT },
   ],
 };
@@ -724,7 +724,7 @@ note "refuses a sheet with a tab or column it can't find, rather than guess."
 say ""
 step "Share → add ${SA_EMAIL} as Editor, untick \"Notify people\"."
 note "Editor, not Viewer: once the roster is built, hawk-mod writes each"
-note "person's Slack User ID back to the sheet."
+note "person's Slack User ID back to the People tab."
 pause "Press Enter once it's shared."
 say ""
 say "The sheet's ID is the long part of its URL, between /d/ and /edit."
@@ -829,7 +829,9 @@ say ""
 note "Reading it: P0101 should be created as an adult and P0102 as a student,"
 note "each with a Slack account. A person with no Slack account means their"
 note "email on the sheet isn't the one that Slack account signs in with; type"
-note "their Slack User ID into the sheet instead (profile → ⋯ → Copy member ID)."
+note "their Slack User ID on the People tab instead (profile → ⋯ → Copy member ID)."
+note "Sheet problems saying an Official Email is not on the team's or school's"
+note "domain are expected here: these are your own test accounts."
 note "\"Refused\" on a first apply usually means an older roster in this"
 note "volume; start clean with: ${COMPOSE[*]} down -v"
 say ""

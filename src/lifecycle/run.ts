@@ -3,13 +3,14 @@ import { today } from "../domain/dates.js";
 import { planLifecycle } from "../domain/lifecycle/plan.js";
 import { planRoster } from "../domain/lifecycle/roster.js";
 import { formatRosterPlan } from "../domain/lifecycle/rosterReport.js";
-import { parseSheet } from "../domain/lifecycle/sheet.js";
+import { groupAddress, parseSheet } from "../domain/lifecycle/sheet.js";
 import { formatSlackIds, planSlackIds } from "../domain/lifecycle/slackIds.js";
 import { labelOf, personLabels } from "../domain/lifecycle/labels.js";
 import { formatPlan } from "../domain/lifecycle/planReport.js";
 import {
   googleActor,
   googleEnv,
+  officialDomains,
   serviceAccountClient,
 } from "../google/credentials.js";
 import {
@@ -189,14 +190,24 @@ function requireGoogle() {
   return { ...env, sheetId: env.sheetId };
 }
 
+/** The sheet as people and problems: the one way anything here reads it. */
+async function readSheet(
+  client: ReturnType<typeof serviceAccountClient>,
+  sheetId: string
+) {
+  return parseSheet(
+    await readLifecycleSheet(client, sheetId),
+    officialDomains()
+  );
+}
+
 /** Reads the sheet and describes it. Changes nothing, anywhere. */
 export async function lifecyclePlanReport(
   opts: { members?: boolean } = {}
 ): Promise<string> {
   const env = requireGoogle();
   const client = serviceAccountClient(env, [SHEETS_READONLY]);
-  const data = await readLifecycleSheet(client, env.sheetId);
-  const parsed = parseSheet(data);
+  const parsed = await readSheet(client, env.sheetId);
   return formatPlan(
     planLifecycle(parsed, today()),
     personLabels(parsed.people),
@@ -208,7 +219,7 @@ export async function lifecyclePlanReport(
 async function readRosterInputs(slack: WebClient) {
   const env = requireGoogle();
   const client = serviceAccountClient(env, [SHEETS_READONLY]);
-  const parsed = parseSheet(await readLifecycleSheet(client, env.sheetId));
+  const parsed = await readSheet(client, env.sheetId);
   const accounts = (await fetchWorkspaceUsers(slack)).map((u) => ({
     id: u.id,
     email: u.email,
@@ -329,7 +340,7 @@ function errorText(err: unknown): string {
 async function readGroupInputs() {
   const env = requireGoogle();
   const sheets = serviceAccountClient(env, [SHEETS_READONLY]);
-  const parsed = parseSheet(await readLifecycleSheet(sheets, env.sheetId));
+  const parsed = await readSheet(sheets, env.sheetId);
 
   const directory = serviceAccountClient(
     env,
@@ -372,7 +383,7 @@ async function readGroupInputs() {
 async function readSlackCopyInputs(slack: WebClient) {
   const env = requireGoogle();
   const sheets = serviceAccountClient(env, [SHEETS_READONLY]);
-  const parsed = parseSheet(await readLifecycleSheet(sheets, env.sheetId));
+  const parsed = await readSheet(sheets, env.sheetId);
 
   const users = await fetchWorkspaceUsers(slack);
   const live = new Set(
@@ -1113,7 +1124,7 @@ async function removeHeldFromSlack(opts: {
 export async function coriWarnings(slack: WebClient): Promise<void> {
   const env = requireGoogle();
   const sheets = serviceAccountClient(env, [SHEETS_READONLY]);
-  const parsed = parseSheet(await readLifecycleSheet(sheets, env.sheetId));
+  const parsed = await readSheet(sheets, env.sheetId);
   const slackByPerson = new Map(
     listPeople(false).flatMap((p) =>
       p.person_id && p.slack_user_id ? [[p.person_id, p.slack_user_id]] : []
@@ -1353,7 +1364,7 @@ export async function slackIdsReport(opts: {
   const sheets = serviceAccountClient(env, [
     opts.apply ? SHEETS_READWRITE : SHEETS_READONLY,
   ]);
-  const parsed = parseSheet(await readLifecycleSheet(sheets, env.sheetId));
+  const parsed = await readSheet(sheets, env.sheetId);
   const accounts = (await fetchWorkspaceUsers(opts.slack)).map((u) => ({
     id: u.id,
     email: u.email,
@@ -1379,7 +1390,7 @@ export async function slackIdsReport(opts: {
     d.kind === "write"
       ? [
           {
-            tab: d.tab,
+            tab: "People" as const,
             row: d.row,
             header: "Slack User ID" as const,
             personId: d.personId,
@@ -1430,7 +1441,7 @@ export async function syncNow(opts: {
   } catch (err) {
     slack = `The Slack groups were not checked (${errorText(err)}).`;
   }
-  // A sheet edit that fills in an RHR Email closes its request now, rather
+  // A sheet edit that fills in an Official Email closes its request now, rather
   // than leaving it open until the hour.
   let onboarding: string;
   try {
@@ -1491,7 +1502,7 @@ export async function rosterSync(opts: {
 async function readOnboardingInputs(slack: WebClient) {
   const env = requireGoogle();
   const sheets = serviceAccountClient(env, [SHEETS_READONLY]);
-  const parsed = parseSheet(await readLifecycleSheet(sheets, env.sheetId));
+  const parsed = await readSheet(sheets, env.sheetId);
 
   const users = (await fetchWorkspaceUsers(slack)).filter((u) => !u.isBot);
   // Google's user accounts in a client of their own, with the one read-only
@@ -1563,7 +1574,7 @@ export async function onboardingReport(opts: {
 /**
  * The hourly onboarding check: one request per person per task, posted once
  * to the onboarding channel and redrawn in place if its words change; closed
- * once the sheet or Slack shows it done. RHR Email requests are closed only
+ * once the sheet or Slack shows it done. Official Email requests are closed only
  * by a run that could read Google. Returns a line for "sync now".
  */
 export async function onboardingCheck(slack: WebClient): Promise<string> {
@@ -1587,7 +1598,9 @@ export async function onboardingCheck(slack: WebClient): Promise<string> {
   }
   return (
     `Onboarding: ${plan.requests.length} request(s) open, ${closed.length} done.` +
-    (directoryError ? " RHR Emails were not checked: Google refused." : "")
+    (directoryError
+      ? " Mentors' Official Emails were not checked: Google refused."
+      : "")
   );
 }
 
@@ -1604,7 +1617,7 @@ async function readOffboardingInputs(
 ) {
   const env = requireGoogle();
   const sheets = serviceAccountClient(env, [SHEETS_READONLY]);
-  const parsed = parseSheet(await readLifecycleSheet(sheets, env.sheetId));
+  const parsed = await readSheet(sheets, env.sheetId);
   const users = (await fetchWorkspaceUsers(slack)).filter((u) => !u.isBot);
 
   let directory: OffboardingAccount[] | null = null;
@@ -1880,7 +1893,7 @@ export async function suspendAccount(opts: {
 /**
  * **Restore Google account**, from the onboarding request an Active mentor
  * with a suspended account raises. Re-reads the sheet and Google now, and
- * restores only if they are still an Active Mentor and their RHR Email is
+ * restores only if they are still an Active Mentor and their Official Email is
  * still a suspended account. Admin roles are not restored — hawk-mod never
  * grants one — so the reply reminds a Super Admin.
  */
@@ -1891,9 +1904,9 @@ export async function restoreAccount(opts: {
 }): Promise<{ text: string; changed: boolean; stillTrue: boolean }> {
   const env = requireGoogle();
   const sheets = serviceAccountClient(env, [SHEETS_READONLY]);
-  const parsed = parseSheet(await readLifecycleSheet(sheets, env.sheetId));
+  const parsed = await readSheet(sheets, env.sheetId);
   const person = parsed.people.find((p) => p.personId === opts.personId);
-  const rhr = person?.mentor?.rhrEmail?.toLowerCase() ?? null;
+  const rhr = person ? groupAddress(person) : null;
   if (
     !person ||
     person.status !== "active" ||
@@ -1903,7 +1916,7 @@ export async function restoreAccount(opts: {
     return {
       text:
         "The lifecycle sheet no longer says they are an Active Mentor with an " +
-        "RHR Email, so nothing was changed.",
+        "RHR address in Official Email, so nothing was changed.",
       changed: false,
       stillTrue: false,
     };
