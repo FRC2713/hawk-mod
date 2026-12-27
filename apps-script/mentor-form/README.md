@@ -82,7 +82,8 @@ Some things only show up when a real form is sent.
    invented person.
 2. Use these: legal first name `Ada`, legal last name `Example`, personal email
    `ada@rhr-test.example`, rookie year `2000-01`, joined `2011-12`, and a cell
-   phone starting with `+1`.
+   phone starting with `+1`. Give the first emergency contact a phone number
+   with no spaces or dashes, because Google stores that one as a number.
 3. For pronouns, choose **Other** and type something that is not on the list.
    Choose **Yes** for a second emergency contact and invent both contacts.
 4. Send it.
@@ -185,6 +186,8 @@ that leaves most of an hour to check.
 - **Skipped** rows stay ticked. Status says why. Fix it and write again.
 - If you change an answer before writing it, the next **Build review** shows the
   original answer again, unticked. Leave it.
+- **Writing takes one or two seconds a change**, so about 20 to 30 seconds for
+  each mentor. It stops itself after 4 minutes, before Google would cut it off.
 - If it says **Stopped partway**, choose **Write ticked rows** again.
 - Don't sort or edit either spreadsheet while it is writing.
 

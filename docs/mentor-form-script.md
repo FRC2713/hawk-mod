@@ -1,9 +1,12 @@
 # Mentor form script: build brief
 
-A handoff for whoever builds the script that moves mentor answers from the
+The brief for the script that moves mentor answers from the
 "2026-2027 Mentor Info" Google Form onto the lifecycle sheet ("RHR User
-Lifecycle Management DB"). **Status: designed, not built.** Checked against the
-live form and both sheets' header rows on 2026-12-27. No response was read.
+Lifecycle Management DB"). **Status: built and tried on test copies with
+invented people; not yet installed.** The script and its guide are in
+[`apps-script/mentor-form/`](../apps-script/mentor-form/README.md). Checked
+against the live form and both sheets' header rows on 2026-12-27. No response
+was read.
 
 Read first: [`lifecycle-sheet.md`](lifecycle-sheet.md) §2, §3, §5 and §6. The
 [import skill](../.claude/skills/import-people/SKILL.md) covers student imports
@@ -199,15 +202,16 @@ in both before writing much. CI also runs Prettier over it.
 
 Done when:
 
-- [ ] Tests cover every row of the mapping table, each matching outcome, a blank
+- [x] Tests cover every row of the mapping table, each matching outcome, a blank
       answer, a repeat response, and a cell that changed after the review.
-- [ ] Tests show that `No recognizable image of me` survives both answers, and
+- [x] Tests show that `No recognizable image of me` survives both answers, and
       that an existing Rank `99` survives.
-- [ ] Every season from `1991-92` to `2026-27` survives a round trip in a real
+- [x] Every season from `1991-92` to `2026-27` survives a round trip in a real
       Google Sheet.
-- [ ] Running it twice proposes nothing the second time.
-- [ ] A full run works on throwaway copies filled with invented people.
-- [ ] The operator has click-by-click steps to install, run and undo it.
+- [x] Running it twice proposes nothing the second time, apart from answers left
+      unticked for a person to decide.
+- [x] A full run works on throwaway copies filled with invented people.
+- [x] The operator has click-by-click steps to install, run and undo it.
 
 **First real run (operator):** name a version of the lifecycle sheet (File →
 Version history → Name current version), run `/hawkmod lifecycle plan`, build

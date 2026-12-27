@@ -677,6 +677,36 @@ describe("mentor form: emergency contacts", () => {
     assert.equal(person(w.sheet, "P0005", "Emergency_Contacts")[1]!.Rank, 99);
   });
 
+  it("reads a phone number that Google stored as a number", () => {
+    // Forms does this to a number typed with no spaces or dashes.
+    const same = setUp({ responses: false });
+    answer(same, {
+      accountEmail: "ben@rhr-test.example",
+      c1First: "Hal",
+      c1Last: "Sample",
+      c1Phone: 5555550150,
+      c1Email: "hal@example.com",
+      c1Relationship: "Spouse",
+    });
+    same.script.buildReview();
+    assert.equal(
+      review(same).filter((r) => r.Contact === "Hal Sample").length,
+      0
+    );
+
+    const fresh = setUp({ responses: false });
+    answer(fresh, {
+      accountEmail: "ada@rhr-test.example",
+      c1First: "New",
+      c1Last: "Person",
+      c1Phone: 5555550160,
+    });
+    fresh.script.buildReview();
+    fresh.script.writeTickedRows();
+    const [contact] = person(fresh.sheet, "P0004", "Emergency_Contacts");
+    assert.equal(contact!["Cell Phone"], "5555550160");
+  });
+
   it("changes both of a contact's names in one run", () => {
     const w = setUp({ responses: false });
     answer(w, {

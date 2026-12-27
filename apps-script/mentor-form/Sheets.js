@@ -538,6 +538,7 @@ function drawReview_(book, plan) {
   }
   if (ticked.length) tab.getRangeList(ticked).check();
   tab.getRange(1, 7, tab.getMaxRows(), 3).setWrap(true);
+  for (const column of [4, 5, 6]) tab.setColumnWidth(column, 150);
   for (const column of [7, 8, 9]) tab.setColumnWidth(column, 240);
 
   drawTab_(
