@@ -1,5 +1,6 @@
 import type { IsoDate } from "../dates.js";
 import { dedupeKey, type NewFinding } from "../findings.js";
+import { gradeCopyOf, GRADE_COPIES, type GradeCopy } from "./grades.js";
 import { belongs, intendedGroups, type PersonGroup } from "./groups.js";
 import { leaving, planRefusal, type LeavingReason } from "./groupPlan.js";
 import { labelOf, type PersonLabels } from "./labels.js";
@@ -17,8 +18,12 @@ import { consentStatus, mayHoldAccount } from "../rules/consent.js";
  * adds them to the channels a student should be in. That is why onboarding
  * wants this automated, and why joining @mentors waits for CORI like joining
  * grp-mentors does.
+ *
+ * The grade groups (#90, `grades.ts`) are Slack copies with no Google group:
+ * @students split by Graduation Year. They follow every rule below, with one
+ * difference in what Apply removes — see `planSlackCopies`.
  */
-export const SLACK_COPIES = [
+const GROUP_COPIES = [
   "grp-students",
   "grp-mentors",
   "grp-student-leads",
@@ -26,7 +31,15 @@ export const SLACK_COPIES = [
   "grp-ra",
 ] as const satisfies readonly PersonGroup[];
 
-export type SlackCopy = (typeof SLACK_COPIES)[number];
+type GroupCopy = (typeof GROUP_COPIES)[number];
+
+export const SLACK_COPIES = [...GROUP_COPIES, ...GRADE_COPIES] as const;
+
+export type SlackCopy = GroupCopy | GradeCopy;
+
+export function isGradeCopy(copy: SlackCopy): copy is GradeCopy {
+  return (GRADE_COPIES as readonly string[]).includes(copy);
+}
 
 /**
  * Each copy's Slack user group, by its permanent ID — never by handle, the
@@ -46,15 +59,27 @@ export const SLACK_GROUP_IDS: Record<
   "grp-student-leads": { id: "S0C5K1YN4U8", handle: "student-leads" },
   "grp-mentor-leads": { id: "S0C4SK8LDK3", handle: "mentor-leads" },
   "grp-ra": { id: "S0BRV857SC8", handle: "ra-adults" },
+  "grade-12": { id: "S0CNMLB6P9Q", handle: "seniors" },
+  "grade-11": { id: "S0CNRH1FN2Y", handle: "juniors" },
+  "grade-10": { id: "S0CN6EFCVGX", handle: "sophomores" },
+  "grade-9": { id: "S0CPG760SSU", handle: "freshmen" },
 };
 
 /** Whether a Slack user group ID is one of the copies. */
 export function isSlackCopy(usergroupId: string): boolean {
+  if (!usergroupId) return false;
   return SLACK_COPIES.some((c) => SLACK_GROUP_IDS[c].id === usergroupId);
 }
 
 /** A Slack account in a copy, and whose it is on the sheet, if anyone's. */
-export type SlackMember = { slackUserId: string; personId: string | null };
+export type SlackMember = {
+  slackUserId: string;
+  personId: string | null;
+  /** Grade groups only: an add of someone now in this other grade group. */
+  movedFrom?: GradeCopy;
+  /** Grade groups only: a removal of someone whose grade is now this one. */
+  movedTo?: GradeCopy;
+};
 
 /**
  * Why a member is kept until an administrator removes them — the Google
@@ -69,10 +94,21 @@ export type SlackHeldMember = SlackMember & { reason: SlackHeldReason };
 export type SlackCopyPlan = {
   copy: SlackCopy;
   add: SlackMember[];
-  /** Removed by Apply: a lead or RA flag turned off, nothing else. */
+  /**
+   * Removed by Apply: a lead or RA flag turned off, or in a grade group a
+   * student whose grade is now another — nothing else.
+   */
   remove: SlackMember[];
   /** Kept until their own finding's button removes them. */
   held: SlackHeldMember[];
+  /**
+   * Grade groups only: everyone in it is moving to another grade and nobody
+   * new is joining — @freshmen on 1 July, before any recruits are on the
+   * sheet. Slack cannot empty a user group, so Apply disables it instead:
+   * nobody is mentioned by a group of last year's freshmen. The first
+   * Apply with someone to add turns it back on (`decideSlackCopies`).
+   */
+  disable: boolean;
   /** Why `add` and `remove` must not be applied, or null. */
   refusal: string | null;
 };
@@ -81,7 +117,26 @@ export type SlackCopyPlan = {
 const STUDENT_COPIES: ReadonlySet<SlackCopy> = new Set([
   "grp-students",
   "grp-student-leads",
+  ...GRADE_COPIES,
 ]);
+
+/**
+ * Whether a person belongs in a copy — to join it, or to stay once there.
+ * A grade group is @students for one grade. An Active student the sheet
+ * places in no grade joins none and stays where they are: a blank or
+ * mistyped Graduation Year says nothing about where they belong.
+ */
+function copyBelongs(
+  copy: SlackCopy,
+  p: SheetPerson,
+  asOf: IsoDate,
+  joining: boolean
+): boolean {
+  if (!isGradeCopy(copy)) return belongs(copy, p, asOf, joining);
+  if (!belongs("grp-students", p, asOf, joining)) return false;
+  const mine = gradeCopyOf(p, asOf);
+  return mine === copy || (!joining && mine === null);
+}
 
 /**
  * Whether a person may be *added* to a copy as far as Slack Consent goes
@@ -128,6 +183,16 @@ function consentAllowsJoining(
  * A held person is kept where they are and never added anywhere: someone who
  * removes a leaver by hand is not undone.
  *
+ * **Grade groups move everyone on 1 July** (decided 2026-12-01, #90). A
+ * student whose grade is now another is removed by Apply — they are not
+ * leaving anything, so nothing is held — and that removal does not count
+ * toward the safety refusal, or every grade group would be refused every
+ * July. Only a move is exempt: a removal that is not one still counts. A
+ * graduate is held in @seniors like any leaver. And because Slack cannot
+ * hold an empty user group, a group everyone moves out of and nobody joins
+ * (the old freshmen, before the new ones are on the sheet) is disabled
+ * rather than emptied — never a group anyone is leaving or held in.
+ *
  * `slackIds` is Person ID → the Slack account the roster matched, and only
  * accounts that can be added: the caller leaves out deactivated ones.
  */
@@ -140,6 +205,10 @@ export function planSlackCopies(args: {
 }): SlackCopyPlan[] {
   const { people, slackIds, asOf } = args;
   const intended = intendedGroups(people, asOf);
+  const intendedFor = (copy: SlackCopy): readonly SheetPerson[] =>
+    isGradeCopy(copy)
+      ? people.filter((p) => gradeCopyOf(p, asOf) === copy)
+      : intended[copy];
   const byId = new Map(people.map((p) => [p.personId, p]));
   const owner = new Map<string, SheetPerson>();
   for (const [personId, slackUserId] of slackIds) {
@@ -147,18 +216,29 @@ export function planSlackCopies(args: {
     if (p) owner.set(slackUserId, p);
   }
 
+  // Read once: `actual` may be any iterable, and grade moves look across.
+  const actual = new Map<SlackCopy, ReadonlySet<string>>(
+    SLACK_COPIES.map((c) => [c, new Set(args.actual[c] ?? [])])
+  );
+
   return SLACK_COPIES.map((copy): SlackCopyPlan => {
-    const current = new Set(args.actual[copy] ?? []);
+    const current = actual.get(copy)!;
 
     const want = new Map<string, string>();
-    for (const p of intended[copy]) {
+    for (const p of intendedFor(copy)) {
       const id = slackIds.get(p.personId);
       if (id && consentAllowsJoining(copy, p, asOf)) want.set(id, p.personId);
     }
 
     const add: SlackMember[] = [];
     for (const [slackUserId, personId] of want) {
-      if (!current.has(slackUserId)) add.push({ slackUserId, personId });
+      if (current.has(slackUserId)) continue;
+      const movedFrom = isGradeCopy(copy)
+        ? GRADE_COPIES.find(
+            (g) => g !== copy && actual.get(g)!.has(slackUserId)
+          )
+        : undefined;
+      add.push({ slackUserId, personId, ...(movedFrom ? { movedFrom } : {}) });
     }
 
     const remove: SlackMember[] = [];
@@ -172,16 +252,39 @@ export function planSlackCopies(args: {
       }
       // Still entitled to stay: grp-ra's lapsed screening, or a student's
       // lapsed Slack Consent (that is about their account, not the group).
-      if (belongs(copy, p, asOf, false)) continue;
-      const reason = leaving(copy, p, asOf);
-      const member = { slackUserId, personId: p.personId };
-      if (reason) held.push({ ...member, reason });
-      else remove.push(member);
+      if (copyBelongs(copy, p, asOf, false)) continue;
+      const reason = leaving(
+        isGradeCopy(copy) ? "grp-students" : copy,
+        p,
+        asOf
+      );
+      const member: SlackMember = { slackUserId, personId: p.personId };
+      if (reason) {
+        held.push({ ...member, reason });
+        continue;
+      }
+      const movedTo = isGradeCopy(copy) ? gradeCopyOf(p, asOf) : null;
+      remove.push(movedTo ? { ...member, movedTo } : member);
     }
+
+    // Slack cannot empty a group, so one that only moves empty is disabled.
+    const disable =
+      current.size > 0 &&
+      current.size + add.length - remove.length === 0 &&
+      remove.every((m) => m.movedTo);
 
     const desired = new Set(current);
     for (const m of add) desired.add(m.slackUserId);
     for (const m of remove) desired.delete(m.slackUserId);
+    // A move is not a removal the safety refusal is for: judge the plan as
+    // if the people moving were staying.
+    const judged = new Set(desired);
+    for (const m of remove) if (m.movedTo) judged.add(m.slackUserId);
+    const refusal = disable
+      ? null
+      : desired.size === 0
+        ? planRefusal(current, desired)
+        : planRefusal(current, judged);
 
     const byAccount = (x: SlackMember, y: SlackMember) =>
       x.slackUserId < y.slackUserId ? -1 : 1;
@@ -190,13 +293,22 @@ export function planSlackCopies(args: {
       add: add.sort(byAccount),
       remove: remove.sort(byAccount),
       held: held.sort(byAccount),
-      refusal: planRefusal(current, desired),
+      disable,
+      refusal,
     };
   });
 }
 
 /** A Slack user group as read: its ID and its handle now. */
-export type FoundSlackGroup = { id: string; handle: string };
+export type FoundSlackGroup = {
+  id: string;
+  handle: string;
+  /**
+   * Disabled in Slack. Only a grade group is read when disabled — as empty,
+   * since nobody is mentioned by it; any other copy disabled is skipped.
+   */
+  disabled?: boolean;
+};
 
 export type SlackCopyDecision =
   | {
@@ -206,6 +318,10 @@ export type SlackCopyDecision =
       handle: string;
       add: SlackMember[];
       remove: SlackMember[];
+      /** Disable the group rather than empty it (`SlackCopyPlan.disable`). */
+      disable: boolean;
+      /** Turn a disabled grade group back on before adding to it. */
+      enable: boolean;
     }
   | {
       copy: SlackCopy;
@@ -263,13 +379,16 @@ export function decideSlackCopies(args: {
       handle: found.handle,
       add: plan.add,
       remove: plan.remove,
+      disable: plan.disable,
+      enable: Boolean(found.disabled) && plan.add.length > 0,
     };
   });
 }
 
 /**
  * The membership to send to Slack for an applied decision: everyone there
- * now, plus the adds, minus the flag-off removals. Held members are simply
+ * now, plus the adds, minus the flag-off removals and grade moves. Empty only
+ * for a decision that disables the group instead. Held members are simply
  * still there — `usergroups.users.update` replaces the whole list, so leaving
  * them out would remove them.
  */
@@ -281,6 +400,21 @@ export function membershipAfter(
   for (const m of d.add) out.add(m.slackUserId);
   for (const m of d.remove) out.delete(m.slackUserId);
   return [...out].sort();
+}
+
+/** Why Apply removes someone from a copy: the only removal it makes there. */
+export function removeWhy(copy: SlackCopy): string {
+  return isGradeCopy(copy) ? "moved to another grade" : "lead/RA flag off";
+}
+
+/**
+ * ` (from @juniors)` on an add, ` (now @seniors)` on a removal, so a grade
+ * move reads as one move rather than an unrelated add and remove.
+ */
+export function moveNote(m: SlackMember): string {
+  if (m.movedFrom) return ` (from @${SLACK_GROUP_IDS[m.movedFrom].handle})`;
+  if (m.movedTo) return ` (now @${SLACK_GROUP_IDS[m.movedTo].handle})`;
+  return "";
 }
 
 /** Every key the Slack copies own; a clean check closes what it no longer sees. */
@@ -311,15 +445,19 @@ export function slackDifferFinding(
   );
   if (!apply.length) return null;
   const who = (m: SlackMember) =>
-    m.personId ? labelOf(labels, m.personId) : m.slackUserId;
+    (m.personId ? labelOf(labels, m.personId) : m.slackUserId) + moveNote(m);
   // One line per group: a list of sixteen names in one sentence is unreadable.
   const lines = apply.map(
     (d) =>
       `• *@${d.handle}* — ` +
       [
+        d.enable ? "turn it back on" : "",
         d.add.length ? `add ${d.add.map(who).join(", ")}` : "",
         d.remove.length
-          ? `remove ${d.remove.map(who).join(", ")} (lead/RA flag off)`
+          ? `remove ${d.remove.map(who).join(", ")} (${removeWhy(d.copy)})`
+          : "",
+        d.disable
+          ? "then disable it until someone joins (Slack cannot empty a group)"
           : "",
       ]
         .filter(Boolean)

@@ -339,7 +339,12 @@ only a lead or RA flag turned off; someone leaving, a CORI lapse, or an
 account the sheet does not know is held, and the membership Apply sends keeps
 them (`membershipAfter`) — `usergroups.users.update` replaces the whole list,
 so leaving someone out removes them. What the copies are _for_ is their
-default channels.
+default channels. `@seniors`…`@freshmen` (#90) are copies with no Google
+group, from `Graduation Year` (`domain/lifecycle/grades.ts`): a grade move on
+1 July is removed by Apply and does not count toward the 25% refusal, and a
+student the sheet places in no grade stays where they are. A grade group
+everyone moves out of is disabled, not emptied (Slack refuses an empty group),
+and turned back on by the Apply that next adds someone.
 
 **Onboarding asks; it never acts** (step 6, capability H). The pure planner
 (`domain/lifecycle/onboarding.ts`) reads the sheet, Slack's accounts and

@@ -42,6 +42,7 @@ function student(personId: string, lead = false): SheetPerson {
     roles: ["Student"],
     mentor: null,
     student: {
+      graduationYear: null,
       row: 2,
       schoolEmail: `${personId.toLowerCase()}@school.example`,
       slackUserId: null,
@@ -262,6 +263,8 @@ describe("what Apply sends to Slack", () => {
       handle: "student-leads",
       add: [{ slackUserId: "U0030", personId: "P0030" }],
       remove: [{ slackUserId: "U0024", personId: "P0024" }],
+      disable: false,
+      enable: false,
     };
     assert.deepEqual(membershipAfter(["U0020", "U0024", "UHELD"], d), [
       "U0020",

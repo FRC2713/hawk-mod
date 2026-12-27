@@ -102,6 +102,7 @@ function sheet(...specs: Spec[]): SheetData {
         row("Student_Details", data.Student_Details.length + 2, {
           "Person ID": s.id,
           "School Email": `${s.id.toLowerCase()}@school.example`,
+          "Graduation Year": "2028",
           ...s.student,
         })
       );
@@ -215,6 +216,38 @@ describe("lifecycle sheet parsing", () => {
     assert.deepEqual(
       problems.map((p) => [p.personId, p.message]),
       [["P0010", "CORI Expiry is not a YYYY-MM-DD date"]]
+    );
+  });
+
+  it("reads a student's Graduation Year (#90)", () => {
+    const { people, problems } = parseSheet(
+      sheet(student("P0020", { "Graduation Year": "2027" }))
+    );
+    assert.equal(people[0]!.student?.graduationYear, 2027);
+    assert.deepEqual(problems, []);
+  });
+
+  it("reports a Graduation Year that is not a year once, by Person ID and never the value", () => {
+    const { people, problems } = parseSheet(
+      sheet(student("P0020", { "Graduation Year": "Class of '27" }))
+    );
+    assert.equal(people[0]!.student?.graduationYear, null);
+    assert.deepEqual(
+      problems.map((p) => [p.personId, p.message]),
+      [["P0020", "Graduation Year is not a four-digit year"]]
+    );
+  });
+
+  it("reports an Active student with no Graduation Year, and nobody Inactive", () => {
+    const { problems } = parseSheet(
+      sheet(student("P0020", { "Graduation Year": "" }), {
+        ...student("P0021", { "Graduation Year": "" }),
+        status: "Inactive",
+      })
+    );
+    assert.deepEqual(
+      problems.map((p) => [p.personId, p.tab, p.message]),
+      [["P0020", "Student_Details", "Active Student with no Graduation Year"]]
     );
   });
 
