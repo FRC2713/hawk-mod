@@ -645,6 +645,13 @@ group` refusing copies, the leaving buttons reaching Slack, and the
      **Remove from mentor groups** only while they are in one. After that
      click it stays open, saying only that they are in Slack, until they are
      deactivated there or their CORI is on the sheet.
+   - **A mentor using Slack under another address is a warning**,
+     `mentor_slack_address` (#100, decided with Rachel 2026-12-27): their
+     typed Slack User ID is an account whose address is not their Official
+     Email. It never removes anyone and never touches monitoring, shows the
+     address partly hidden, and closes once they change it in Slack. A Slack
+     account the sheet has no ID for stays `unknown_account`; hawk-mod does
+     not guess whose it is by Personal Email.
    - **Welcome and one reminder.** hawk-mod messages an adult the moment
      they join Slack (or are first linked), with the landing page, the
      workspace address and where to ask (`#admin-official`, by ID), and once

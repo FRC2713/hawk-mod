@@ -53,6 +53,8 @@ export const FINDING_KINDS = [
   "onboarding_rhr_email",
   /** Someone ready for Slack is not in it: invite, or reactivate. */
   "onboarding_slack_invite",
+  /** An Active mentor's Slack account is not under their Official Email. */
+  "mentor_slack_address",
   /**
    * Someone leaving still has a Google account (Suspend) or a Slack account
    * (an admin deactivates it by hand).

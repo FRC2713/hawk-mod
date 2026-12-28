@@ -365,7 +365,10 @@ Consent current — by Official Email, never a personal one. Each is one
 done. The invite address is a line on the posted request alone, never in the
 summary. Findings remember the channel they were posted in
 (`alert_channel`), which is how these are redrawn. A mentor in Slack without
-CORI is a `cori_lapsed` alert (Slack Pro cannot restrict them). New adults
+CORI is a `cori_lapsed` alert (Slack Pro cannot restrict them). A mentor whose
+typed Slack User ID is an account under another address than their Official
+Email is a `mentor_slack_address` warning (`slackAddress.ts`, #100): never a
+removal, and never a change to their monitoring. New adults
 get one welcome DM on joining and one reminder a week later
 (`slack/welcome.ts`), and nothing after.
 

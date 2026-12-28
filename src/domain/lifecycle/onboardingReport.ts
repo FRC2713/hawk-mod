@@ -39,6 +39,8 @@ export function formatOnboarding(opts: {
   channelIsFallback: boolean;
   /** Active mentors in Slack without CORI current: each a `cori_lapsed` alert. */
   slackWithoutCori?: readonly string[];
+  /** Mentors whose Slack account is not under their Official Email. */
+  otherSlackAddress?: readonly string[];
 }): string {
   const { plan, labels } = opts;
   const who = (personId: string) => labelOf(labels, personId);
@@ -104,6 +106,14 @@ export function formatOnboarding(opts: {
       `alert channel): ${withoutCori.length}`
   );
   if (withoutCori.length) lines.push(`  ${withoutCori.map(who).join(", ")}`);
+
+  const other = opts.otherSlackAddress ?? [];
+  lines.push(
+    "",
+    `Mentors using Slack under an address that is not their Official Email ` +
+      `(each a warning in the alert channel): ${other.length}`
+  );
+  if (other.length) lines.push(`  ${other.map(who).join(", ")}`);
 
   lines.push(
     "",
