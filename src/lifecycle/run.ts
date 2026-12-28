@@ -29,7 +29,9 @@ import {
 import {
   planOnboarding,
   rhrEmailProblem,
+  slackStanding,
   type DirectoryAccount,
+  type SlackStanding,
 } from "../domain/lifecycle/onboarding.js";
 import { formatOnboarding } from "../domain/lifecycle/onboardingReport.js";
 import {
@@ -1365,19 +1367,36 @@ export async function slackIdsReport(opts: {
     opts.apply ? SHEETS_READWRITE : SHEETS_READONLY,
   ]);
   const parsed = await readSheet(sheets, env.sheetId);
-  const accounts = (await fetchWorkspaceUsers(opts.slack)).map((u) => ({
-    id: u.id,
-    email: u.email,
-    live: !u.isBot && !u.isDeleted,
-    deactivated: !u.isBot && u.isDeleted,
-  }));
-  const decisions = planSlackIds(parsed.people, accounts);
+  const users = await fetchWorkspaceUsers(opts.slack);
+  const decisions = planSlackIds(
+    parsed.people,
+    users.map((u) => ({
+      id: u.id,
+      email: u.email,
+      live: !u.isBot && !u.isDeleted,
+      deactivated: !u.isBot && u.isDeleted,
+    }))
+  );
   const labels = personLabels(parsed.people);
+  // The same plan the onboarding report makes, only to say why someone has
+  // no account. Nothing is asked for from here.
+  const { directory } = await readDirectory(env);
+  const plan = planOnboarding(
+    parsed.people,
+    onboardingAccounts(users),
+    directory,
+    today()
+  );
+  const byId = new Map(parsed.people.map((p) => [p.personId, p]));
+  const standingOf = (personId: string): SlackStanding => {
+    const p = byId.get(personId);
+    return p ? slackStanding(p, plan) : { kind: "unclear" };
+  };
 
   const lines = [
     `Slack User IDs${opts.apply ? "" : " (dry run: nothing changed)"}`,
     "",
-    ...formatSlackIds(decisions, labels),
+    ...formatSlackIds(decisions, labels, standingOf),
   ];
   if (parsed.problems.length) {
     lines.push(
@@ -1498,6 +1517,33 @@ export async function rosterSync(opts: {
   return `${roster}\n\n${ids}`;
 }
 
+/**
+ * Google's user accounts, in a client of their own with the one read-only
+ * users scope, so a refusal says which setting is missing, and whatever
+ * needed them still stands without them.
+ */
+async function readDirectory(env: ReturnType<typeof requireGoogle>): Promise<{
+  directory: DirectoryAccount[] | null;
+  directoryError: string | null;
+}> {
+  try {
+    const directory = await listDomainUsers(
+      serviceAccountClient(env, [DIRECTORY_USER_READONLY], googleActor())
+    );
+    return { directory, directoryError: null };
+  } catch (err) {
+    return { directory: null, directoryError: errorText(err) };
+  }
+}
+
+/** Slack accounts as onboarding reads them: people's, never bots'. */
+const onboardingAccounts = (
+  users: Awaited<ReturnType<typeof fetchWorkspaceUsers>>
+) =>
+  users
+    .filter((u) => !u.isBot)
+    .map((u) => ({ id: u.id, email: u.email, deactivated: u.isDeleted }));
+
 /** Everything an onboarding plan is made from, read fresh. */
 async function readOnboardingInputs(slack: WebClient) {
   const env = requireGoogle();
@@ -1505,23 +1551,12 @@ async function readOnboardingInputs(slack: WebClient) {
   const parsed = await readSheet(sheets, env.sheetId);
 
   const users = (await fetchWorkspaceUsers(slack)).filter((u) => !u.isBot);
-  // Google's user accounts in a client of their own, with the one read-only
-  // users scope, so a refusal says which setting is missing — and the rest
-  // of the plan still stands without them.
-  let directory: DirectoryAccount[] | null = null;
-  let directoryError: string | null = null;
-  try {
-    directory = await listDomainUsers(
-      serviceAccountClient(env, [DIRECTORY_USER_READONLY], googleActor())
-    );
-  } catch (err) {
-    directoryError = errorText(err);
-  }
+  const { directory, directoryError } = await readDirectory(env);
 
   const asOf = today();
   const plan = planOnboarding(
     parsed.people,
-    users.map((u) => ({ id: u.id, email: u.email, deactivated: u.isDeleted })),
+    onboardingAccounts(users),
     directory,
     asOf
   );

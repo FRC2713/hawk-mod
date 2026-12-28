@@ -1,4 +1,5 @@
 import { labelOf, type PersonLabels } from "./labels.js";
+import type { SlackStanding } from "./onboarding.js";
 import type { SheetPerson } from "./sheet.js";
 
 /** What the matcher needs to know about a Slack account. */
@@ -35,7 +36,10 @@ export type SlackIdDecision =
    * account holds the identity email. Still theirs; left as it is (#86).
    */
   | (Target & { kind: "deactivated"; slackUserId: string })
-  /** No live account has this email yet: not invited, or not joined. */
+  /**
+   * No live account has this email: not invited, not joined, or not meant to
+   * be in Slack. Which one is `slackStanding`'s to say (`onboarding.ts`).
+   */
   | (Target & { kind: "not_in_slack" })
   /**
    * The cell holds something the match does not support. Never overwritten:
@@ -139,33 +143,102 @@ export function planSlackIds(
   });
 }
 
-const SLACK_ID_LABEL: Record<SlackIdDecision["kind"], string> = {
+type NotInSlack = Extract<SlackIdDecision, { kind: "not_in_slack" }>;
+
+const SLACK_ID_LABEL: Record<
+  Exclude<SlackIdDecision["kind"], "not_in_slack">,
+  string
+> = {
   write: "To fill in",
   unchanged: "Already correct",
   typed: "Typed by hand, trusted (Slack email differs)",
   deactivated: "Deactivated in Slack, kept",
-  not_in_slack: "Not in Slack yet",
   conflict: "Needs a person to look at",
 };
 
 /**
+ * People with no Slack account, by whether they should have one. "Not in
+ * Slack" alone read as a problem when nobody on the list could be invited.
+ * Inactive people are a count and never names: the sheet keeps everyone who
+ * was ever on the team, so that list only grows.
+ */
+function formatNotInSlack(
+  people: readonly NotInSlack[],
+  labels: PersonLabels,
+  standingOf: (personId: string) => SlackStanding
+): string[] {
+  const ready: string[] = [];
+  const notReady: string[] = [];
+  const unclear: string[] = [];
+  let inactive = 0;
+  for (const { personId } of people) {
+    const who = labelOf(labels, personId);
+    const standing = standingOf(personId);
+    switch (standing.kind) {
+      case "ready":
+        ready.push(
+          standing.reactivate
+            ? `  ${who}: their Slack account is deactivated`
+            : `  ${who}`
+        );
+        break;
+      case "not_ready":
+        notReady.push(`  ${who}: ${standing.reason}`);
+        break;
+      case "unclear":
+        unclear.push(`  ${who}`);
+        break;
+      case "inactive":
+        inactive++;
+    }
+  }
+  const lines = [
+    `Ready for Slack, no account yet: ${ready.length}`,
+    ...ready,
+    `Active, not ready for Slack: ${notReady.length}`,
+    ...notReady,
+  ];
+  if (unclear.length) {
+    lines.push(
+      `No Slack account, and Active/Inactive is not clear on the sheet: ${unclear.length}`,
+      ...unclear
+    );
+  }
+  lines.push(`Inactive, no Slack account needed: ${inactive}`);
+  return lines;
+}
+
+/**
  * The decisions as report lines, for `lifecycle slack-ids`: each person by
  * Person ID, short name and role (`labels.ts`), with the cell. Never an
- * address.
+ * address. `standingOf` says why someone has no account
+ * (`slackStanding` in `onboarding.ts`).
  */
 export function formatSlackIds(
   decisions: readonly SlackIdDecision[],
-  labels: PersonLabels
+  labels: PersonLabels,
+  standingOf: (personId: string) => SlackStanding
 ): string[] {
   const lines: string[] = [];
-  for (const kind of Object.keys(SLACK_ID_LABEL) as SlackIdDecision["kind"][]) {
+  for (const kind of Object.keys(
+    SLACK_ID_LABEL
+  ) as (keyof typeof SLACK_ID_LABEL)[]) {
+    // Before the conflicts, which stay last: they are what needs a person.
+    if (kind === "conflict") {
+      lines.push(
+        ...formatNotInSlack(
+          decisions.filter((d) => d.kind === "not_in_slack"),
+          labels,
+          standingOf
+        )
+      );
+    }
     const these = decisions.filter((d) => d.kind === kind);
     lines.push(`${SLACK_ID_LABEL[kind]}: ${these.length}`);
     for (const d of these) {
       const where = `${labelOf(labels, d.personId)}, People row ${d.row}`;
       if (d.kind === "write") lines.push(`  ${where} -> ${d.slackUserId}`);
       else if (d.kind === "conflict") lines.push(`  ${where}: ${d.reason}`);
-      else if (d.kind === "not_in_slack") lines.push(`  ${where}`);
     }
   }
   return lines;
