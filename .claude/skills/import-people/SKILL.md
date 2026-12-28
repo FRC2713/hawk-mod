@@ -62,9 +62,9 @@ which rows each kind of person gets. This skill is the safety wrapper around
   no RHR address yet, it stays blank. For a former student becoming a mentor,
   the operator takes the school address out of every group before Official
   Email changes (`docs/lifecycle-sheet.md` §4, _New mentor_).
-- **The old columns stay as they are.** `RHR Email`, `School Email` and the
-  details tabs' `Slack User ID` are no longer used. Leave them blank on every
-  new row, and never fill one.
+- **Never fill the old columns.** `RHR Email`, `School Email` and the details
+  tabs' `Slack User ID` are no longer used. Until they are deleted from the
+  sheet, leave them blank on every new row.
 - **Personal data stays in chat and the scratchpad.** Everything read from the
   sheet or from a source (names, addresses, phone numbers, answers) appears
   only in this conversation and in temporary files in the session scratchpad,
