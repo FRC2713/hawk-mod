@@ -722,8 +722,8 @@ group` refusing copies, the leaving buttons reaching Slack, and the
      removal**: these groups may hold outside collaborators, and that may
      need revisiting if there come to be more of them. An address counts as
      on the sheet if it is anyone's Official or Personal Email, or a
-     parent address — except a current student's Personal Email, which is
-     never a way into a group. The warning shows the address partly hidden.
+     parent address — except a student's Personal Email, which is
+     never a way into a group, and a mentor's (below). The warning shows the address partly hidden.
    - **Google accounts no RHR Email reaches are listed** in the dry run, to
      read once before deciding whether they should become an alert — the
      Google counterpart of Slack's `unknown_account`. Every one is a team
@@ -752,8 +752,14 @@ group` refusing copies, the leaving buttons reaching Slack, and the
      never accounts for a Google account**: a mentor's account is their
      Official Email and nothing else, so a team account typed there stays a
      `google_account_unknown` warning until the account has a row of its own
-     (Rachel, 2026-12-27). Accepted: like every address
-     on the sheet, it no longer raises `group_outsider`.
+     (Rachel, 2026-12-27).
+   - **A mentor in one of these groups by Personal Email is a warning**,
+     `mentor_personal_address` (#100, decided with Rachel 2026-12-27): one
+     per mentor, naming the groups, with the address partly hidden, and
+     never a removal. It covers a mentor who is no longer Active too, since
+     nothing else looks for that address. It is not raised for an RHR
+     address typed in both columns, or for an address that is also somebody's
+     way in, such as a parent address a student lists.
    - **Step 7 is finished only after a test** on a throwaway person and
      Google account: join, leave, Remove from groups (its first real use),
      Suspend, come back, Restore, then clean up by hand. The Slack half is

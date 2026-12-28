@@ -671,7 +671,7 @@ describe("what nobody on the sheet accounts for", () => {
         tracked,
         group("grp-orders", [
           ["p0001@rhr.example"],
-          // A mentor's Personal Email is theirs.
+          // Under the mentor's name, not as an outsider.
           ["p0001@personal.example"],
           ["p0003@personal.example"],
           ["mom@home.example"],
@@ -700,6 +700,90 @@ describe("what nobody on the sheet accounts for", () => {
     );
   });
 
+  it("names a mentor in a group by Personal Email, once, with every group", () => {
+    const u = unaccounted({
+      people: [mentor("P0001"), mentor("P0004", { status: "inactive" })],
+      groups: [
+        group("grp-orders", [
+          ["p0001@rhr.example"],
+          ["p0001@personal.example", "MANAGER"],
+          ["p0004@personal.example"],
+        ]),
+        group("bonfire", [["P0001@Personal.example"]]),
+      ],
+    });
+    assert.deepEqual(u.outsiders, []);
+    assert.deepEqual(
+      u.mentors.map((m) => [
+        m.personId,
+        m.status,
+        m.groups.map((g) => [g.groupName, g.role]),
+      ]),
+      [
+        [
+          "P0001",
+          "active",
+          [
+            ["bonfire", "MEMBER"],
+            ["grp-orders", "MANAGER"],
+          ],
+        ],
+        ["P0004", "inactive", [["grp-orders", "MEMBER"]]],
+      ]
+    );
+  });
+
+  it("leaves a mentor's Personal Email alone where it is right to be there", () => {
+    const groups = [group("grp-orders", [["p0001@personal.example"]])];
+    // An RHR address typed in both columns.
+    assert.deepEqual(
+      unaccounted({
+        people: [mentor("P0001", { officialEmail: "p0001@personal.example" })],
+        groups,
+      }).mentors,
+      []
+    );
+    // A mentor who is also a student's parent.
+    const parent = unaccounted({
+      people: [
+        mentor("P0001"),
+        student("P0002", { parentEmails: ["p0001@personal.example"] }),
+      ],
+      groups,
+    });
+    assert.deepEqual([parent.mentors, parent.outsiders], [[], []]);
+    // The groups the sheet does compute are the groups run's business.
+    assert.deepEqual(
+      unaccounted({
+        people: [mentor("P0001")],
+        groups: [
+          {
+            id: GOOGLE_GROUP_IDS["grp-mentors"],
+            name: "grp-mentors",
+            members: [{ address: "p0001@personal.example", role: "MEMBER" }],
+          },
+        ],
+      }).mentors,
+      []
+    );
+  });
+
+  it("changes nothing about who is leaving", () => {
+    const { leavers } = planOffboarding({
+      people: [mentor("P0001"), mentor("P0004", { status: "inactive" })],
+      roster: [],
+      slackAccounts: [],
+      directory: [],
+      groups: [
+        group("grp-orders", [
+          ["p0001@personal.example"],
+          ["p0004@personal.example"],
+        ]),
+      ],
+    });
+    assert.deepEqual(leavers, []);
+  });
+
   it("counts a Google alias in a group as its account", () => {
     const u = unaccounted({
       people: [mentor("P0001")],
@@ -717,7 +801,12 @@ describe("what nobody on the sheet accounts for", () => {
       directory: null,
       groups: null,
     });
-    assert.deepEqual(u, { accounts: [], suspended: 0, outsiders: [] });
+    assert.deepEqual(u, {
+      accounts: [],
+      suspended: 0,
+      outsiders: [],
+      mentors: [],
+    });
   });
 });
 

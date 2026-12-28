@@ -13,6 +13,7 @@ import type { Leaver } from "../src/domain/lifecycle/offboarding.js";
 import {
   functionalAccountAdminFinding,
   groupOutsiderFindings,
+  mentorPersonalAddressFinding,
   offboardingAccountsFinding,
   offersSuspend,
   unknownGoogleAccountFinding,
@@ -269,6 +270,51 @@ describe("warnings for what nobody accounts for", () => {
         lifecycleAction({ kind: f.kind, dedupe_key: f.dedupeKey }),
         null
       );
+    }
+  });
+});
+
+describe("a mentor in another group by Personal Email", () => {
+  const groups = [
+    {
+      groupId: "g2",
+      groupName: "bonfire",
+      address: "pat.home@gmail.example",
+      role: "MEMBER" as const,
+    },
+    {
+      groupId: "g1",
+      groupName: "grp-orders",
+      address: "pat.home@gmail.example",
+      role: "MANAGER" as const,
+    },
+  ];
+  const base = { personId: "P0012", name: "Pat Mentor", groups };
+
+  it("is one warning in their name, with the address partly hidden", () => {
+    const f = mentorPersonalAddressFinding({ ...base, status: "active" });
+    assert.equal(f.dedupeKey, "mentor_personal_address:P0012");
+    assert.equal(
+      f.summary,
+      "P0012 Pat Mentor, a mentor, is in bonfire and grp-orders (manager) " +
+        "under their Personal Email (p…@gmail.example). Mentors use their " +
+        "Official Email in groups: add that address if it is not there, then " +
+        "take the personal one out. Once that is done, this closes on its " +
+        "own. Nothing was removed."
+    );
+    assert.doesNotMatch(JSON.stringify(f), /pat\.home/);
+    // The default buttons: nothing here removes anyone.
+    assert.equal(
+      lifecycleAction({ kind: f.kind, dedupe_key: f.dedupeKey }),
+      null
+    );
+  });
+
+  it("does not ask for a new address for someone who is not Active", () => {
+    for (const status of ["inactive", "unknown"] as const) {
+      const { summary } = mentorPersonalAddressFinding({ ...base, status });
+      assert.match(summary, /if they have left, take it out/);
+      assert.doesNotMatch(summary, /add that address/);
     }
   });
 });

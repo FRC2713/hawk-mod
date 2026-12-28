@@ -55,6 +55,8 @@ import {
   functionalAccountAdminFinding,
   GOOGLE_ACCOUNT_UNKNOWN,
   GROUP_OUTSIDER,
+  MENTOR_PERSONAL_ADDRESS,
+  mentorPersonalAddressFinding,
   OFFBOARDING_ACCOUNTS,
   OFFBOARDING_DONE_NOTE,
   groupOutsiderFindings,
@@ -1815,8 +1817,9 @@ async function slackAdminUrl(): Promise<string | null> {
  * The hourly offboarding check (step 7): one accounts alert per person
  * leaving with a Google or Slack account left, one warning per Google
  * account the sheet does not have, one per Functional Account holding an
- * admin role (hawk-mod@ itself aside from both), and one per outsider in a
- * group the sheet does not compute. Each closes when the run no longer sees
+ * admin role (hawk-mod@ itself aside from both), and, in the groups the sheet
+ * does not compute, one per outsider and one per mentor there by Personal
+ * Email. Each closes when the run no longer sees
  * it — but only a run that read the part it depends on, so an unreadable
  * Google never reads as "all done". Returns a line for "sync now".
  */
@@ -1849,7 +1852,10 @@ export async function offboardingCheck(slack: WebClient): Promise<string> {
     warnings++;
     await raise(f);
   }
-  for (const f of groupOutsiderFindings(unaccounted.outsiders)) {
+  for (const f of [
+    ...groupOutsiderFindings(unaccounted.outsiders),
+    ...unaccounted.mentors.map(mentorPersonalAddressFinding),
+  ]) {
     seen.add(f.dedupeKey);
     warnings++;
     await raise(f);
@@ -1863,7 +1869,9 @@ export async function offboardingCheck(slack: WebClient): Promise<string> {
           `${FUNCTIONAL_ACCOUNT_ADMIN}:`,
         ]
       : []),
-    ...(plan.groupsChecked ? [`${GROUP_OUTSIDER}:`] : []),
+    ...(plan.groupsChecked
+      ? [`${GROUP_OUTSIDER}:`, `${MENTOR_PERSONAL_ADDRESS}:`]
+      : []),
   ];
   const closed = resolveMissingWithPrefix(
     prefixes,

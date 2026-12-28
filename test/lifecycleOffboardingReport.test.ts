@@ -285,6 +285,21 @@ describe("the offboarding dry run: what nobody accounts for", () => {
         role: "MANAGER" as const,
       },
     ],
+    mentors: [
+      {
+        personId: "P0999",
+        name: "Quinn Sampleton",
+        status: "active" as const,
+        groups: [
+          {
+            groupId: "g1",
+            groupName: "grp-orders",
+            address: "quinn.home@gmail.example",
+            role: "MEMBER" as const,
+          },
+        ],
+      },
+    ],
   };
 
   it("names team accounts in full and outsiders partly hidden", () => {
@@ -298,6 +313,12 @@ describe("the offboarding dry run: what nobody accounts for", () => {
       /who are not on the lifecycle sheet: 1 \(each address is one warning; nobody is removed\)\n {2}grp-orders: v…@supplier\.example \(manager\)/
     );
     assert.doesNotMatch(text, /vendor@/);
+    // A mentor by name, cut down as everywhere, and no address at all.
+    assert.match(
+      text,
+      /Mentors in those groups under their Personal Email: 1 \(each mentor is one warning; nobody is removed\)\n {2}P0999 [^\n]*: grp-orders\n/
+    );
+    assert.doesNotMatch(text, /quinn\.home|Sampleton|gmail/);
   });
 
   it("leaves out a list whose read failed", () => {
@@ -308,6 +329,7 @@ describe("the offboarding dry run: what nobody accounts for", () => {
     });
     assert.doesNotMatch(text, /does not account for/);
     assert.doesNotMatch(text, /not on the lifecycle sheet/);
+    assert.doesNotMatch(text, /under their Personal Email/);
   });
 });
 

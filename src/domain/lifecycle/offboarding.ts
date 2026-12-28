@@ -338,12 +338,25 @@ export type UnaccountedAccount = { account: string; admin: boolean };
  */
 export type Outsider = UntrackedMembership;
 
+/**
+ * A mentor in a group the sheet does not compute under their Personal Email
+ * and not their Official Email (#100). Warned about, never removed.
+ */
+export type MentorPersonalAddress = {
+  personId: string;
+  name: string;
+  status: SheetStatus;
+  groups: UntrackedMembership[];
+};
+
 export type Unaccounted = {
   /** Active accounts, by primary address. */
   accounts: UnaccountedAccount[];
   /** How many suspended accounts are unaccounted for too; not listed. */
   suspended: number;
   outsiders: Outsider[];
+  /** Mentors in those groups by Personal Email, by Person ID. */
+  mentors: MentorPersonalAddress[];
 };
 
 /**
@@ -354,8 +367,11 @@ export type Unaccounted = {
  * Both are lists to read, not leavers: nothing here is suspended or removed.
  *
  * An address is on the sheet if it is anyone's Official Email or Personal Email, whatever their status, or a parent address anyone lists —
- * except a current student's Personal Email, which is never a way into a
- * group, so finding one there is worth a warning. An address that is an
+ * except a student's or a mentor's Personal Email, which is never a way into
+ * a group, so finding one there is worth a warning: a student's as an
+ * outsider, a mentor's under their name (#100). One that is also somebody's
+ * way in, such as a parent address a student lists or a volunteer's, is
+ * left alone, and so is an RHR address typed in both columns. An address that is an
  * alias of a Google account counts as that account's primary, and the other
  * way round.
  *
@@ -381,13 +397,17 @@ export function planUnaccounted(args: {
     known.add(addressKey(a));
     if (account) knownAccounts.add(addressKey(a));
   };
+  // A mentor's Personal Email, to the mentor. Whatever their status: one who
+  // has left is still in the group, and offboarding does not look for it.
+  const mentorOf = new Map<string, SheetPerson>();
   for (const p of args.people) {
     add(p.officialEmail);
-    if (!p.roles.includes("Student")) {
-      add(
-        p.personalEmail,
-        !p.roles.includes("Mentor") && !p.roles.includes("Functional Account")
-      );
+    if (p.roles.includes("Student")) {
+      // Never a way in; see above.
+    } else if (p.roles.includes("Mentor")) {
+      if (p.personalEmail) mentorOf.set(addressKey(p.personalEmail), p);
+    } else {
+      add(p.personalEmail, !p.roles.includes("Functional Account"));
     }
     for (const a of p.parentEmails) add(a);
   }
@@ -417,17 +437,32 @@ export function planUnaccounted(args: {
   accounts.sort((x, y) => x.account.localeCompare(y.account));
 
   const outsiders: Outsider[] = [];
+  const mentors = new Map<string, MentorPersonalAddress>();
   for (const g of args.groups ?? []) {
     if (TRACKED.has(g.id)) continue;
     for (const m of g.members) {
       const address = lower(m.address);
       if (isKnown(address)) continue;
-      outsiders.push({
+      const membership = {
         groupId: g.id,
         groupName: g.name,
         address,
         role: m.role,
-      });
+      };
+      const mentor = mentorOf.get(addressKey(address));
+      if (!mentor) {
+        outsiders.push(membership);
+        continue;
+      }
+      const { personId, name, status } = mentor;
+      const seen = mentors.get(personId) ?? {
+        personId,
+        name,
+        status,
+        groups: [],
+      };
+      seen.groups.push(membership);
+      mentors.set(personId, seen);
     }
   }
   outsiders.sort(
@@ -435,7 +470,17 @@ export function planUnaccounted(args: {
       x.groupName.localeCompare(y.groupName) ||
       x.address.localeCompare(y.address)
   );
-  return { accounts, suspended, outsiders };
+  for (const m of mentors.values()) {
+    m.groups.sort((x, y) => x.groupName.localeCompare(y.groupName));
+  }
+  return {
+    accounts,
+    suspended,
+    outsiders,
+    mentors: [...mentors.values()].sort((x, y) =>
+      x.personId.localeCompare(y.personId)
+    ),
+  };
 }
 
 /** A Functional Account on the sheet, with the Google account behind it. */
