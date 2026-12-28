@@ -741,6 +741,33 @@ describe("mentor form: emergency contacts", () => {
     assert.equal(person(w.sheet, "P0005", "Emergency_Contacts")[1]!.Rank, 99);
   });
 
+  it("takes Spouse and Partner as Spouse/Partner once the sheet lists it", () => {
+    const { script } = setUp({ responses: false });
+    const from = (text: string, relationship: string[]) =>
+      script.convert(
+        "relationship",
+        { kind: "text", text },
+        { relationship },
+        "2026-12-27"
+      );
+    const now = ["Spouse/Partner", "Friend", "Other"];
+    for (const text of ["Spouse", "partner", " Partner ", "Spouse/Partner"]) {
+      assert.deepEqual(from(text, now), { next: "Spouse/Partner", flag: "" });
+    }
+    // Anything else is still for a person, a longer answer included.
+    assert.deepEqual(from("Business partner", now), {
+      next: "Other",
+      flag: "They wrote: Business partner",
+    });
+    // A sheet not renamed yet is read as it was.
+    const before = ["Spouse", "Friend", "Other"];
+    assert.deepEqual(from("Spouse", before), { next: "Spouse", flag: "" });
+    assert.deepEqual(from("Partner", before), {
+      next: "Other",
+      flag: "They wrote: Partner",
+    });
+  });
+
   it("reads a phone number that Google stored as a number", () => {
     // Forms does this to a number typed with no spaces or dashes.
     const same = setUp({ responses: false });
